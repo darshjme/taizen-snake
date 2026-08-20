@@ -88,12 +88,14 @@
 
         if (wx === food.x && wy === food.y) {
             const bonus = food.bonus;
-            score += bonus ? 50 : 10;
+            const points = bonus ? 50 : 10;
+            score += points;
             combo++;
             eats++;
             const d = currentDiff();
             speed = Math.min(d.maxSpeed, d.speed + combo * d.ramp);
             Render.spawnBurst(food.x, food.y, bonus ? '#ffd23c' : currentTheme().food);
+            Render.spawnScorePopup(food.x, food.y, points, bonus);
             if (bonus) Audio.bonus(); else Audio.eat(combo);
             placeFood();
         } else {
@@ -106,7 +108,8 @@
         state = 'over';
         if (score > high) { high = score; Settings.saveHigh(settings.difficulty, high); }
         Audio.die();
-        Render.shake(14);
+        Render.shake(18);
+        Render.spawnDeathBurst(snake);
     }
 
     // ---- menus ----
@@ -243,7 +246,18 @@
         const pulse = 1 + Math.sin(t * 2) * 0.03;
         Render.dimOverlay(0.35);
 
-        Render.text(menu.title, d.W / 2, d.H * 0.2, d.H * 0.075 * pulse, currentTheme().accent, 'center', 'bold');
+        // animated decorative circles in background
+        for (let i = 0; i < 3; i++) {
+            const angle = t * 0.3 + i * Math.PI * 2 / 3;
+            const r = d.H * 0.18;
+            const cx = d.W / 2 + Math.cos(angle) * d.W * 0.25;
+            const cy = d.H * 0.45 + Math.sin(angle) * d.H * 0.12;
+            Render.panel(cx - r, cy - r, r * 2, r * 2, r, 'rgba(63,185,80,0.04)');
+        }
+
+        // title glow effect
+        Render.textGlow(menu.title, d.W / 2, d.H * 0.2, d.H * 0.075 * pulse, currentTheme().accent, 'center', 'bold', currentTheme().accent, 20);
+
         if (menu.subtitle) Render.text(menu.subtitle, d.W / 2, d.H * 0.2 + d.H * 0.07, d.H * 0.025, '#8b949e', 'center');
 
         const startY = d.H * 0.4;
@@ -255,22 +269,36 @@
             const label = it.label + (val ? '    ' + val : '');
             const y = startY + i * gap;
             if (sel) {
-                Render.panel(d.W / 2 - d.W * 0.22, y - d.H * 0.026, d.W * 0.44, d.H * 0.052, 10, 'rgba(63,185,80,0.15)');
-                Render.text('▶', d.W / 2 - d.W * 0.17, y, d.H * 0.026, currentTheme().accent, 'center', 'bold');
+                const selPulse = 0.12 + Math.sin(t * 3) * 0.04;
+                Render.panel(d.W / 2 - d.W * 0.22, y - d.H * 0.026, d.W * 0.44, d.H * 0.052, 10, 'rgba(63,185,80,' + selPulse + ')');
+                Render.textGlow('▶', d.W / 2 - d.W * 0.17, y, d.H * 0.026, currentTheme().accent, 'center', 'bold', currentTheme().accent, 6);
             }
             Render.text(label, d.W / 2, y, d.H * (sel ? 0.038 : 0.03), sel ? '#e6edf3' : '#8b949e', 'center', sel ? 'bold' : '');
         }
+
         Render.text('OK: chọn    Back: ' + (menu.isRoot ? 'thoát' : 'quay lại'), d.W / 2, d.H * 0.9, d.H * 0.02, '#57606a', 'center');
     }
 
     function drawOverScreen() {
         const d = Render.dim();
+        const t = performance.now() / 1000;
         Render.dimOverlay(0.72);
+
         const isRecord = score >= high && score > 0;
-        Render.text('GAME OVER', d.W / 2, d.H * 0.28, d.H * 0.08, '#f85149', 'center', 'bold');
-        Render.text('Điểm: ' + score, d.W / 2, d.H * 0.44, d.H * 0.04, '#e6edf3', 'center');
-        if (isRecord) Render.text('KỶ LỤC MỚI!', d.W / 2, d.H * 0.52, d.H * 0.035, currentTheme().accent, 'center', 'bold');
-        else Render.text('Kỷ lục: ' + high, d.W / 2, d.H * 0.52, d.H * 0.03, '#8b949e', 'center');
+
+        // red glow for game over
+        Render.textGlow('GAME OVER', d.W / 2, d.H * 0.28, d.H * 0.08, '#f85149', 'center', 'bold', '#f85149', 30);
+
+        // score with animation
+        const scoreScale = 1 + Math.sin(t * 2) * 0.02;
+        Render.text('Điểm: ' + score, d.W / 2, d.H * 0.44, d.H * 0.04 * scoreScale, '#e6edf3', 'center', 'bold');
+
+        if (isRecord) {
+            Render.textGlow('KỶ LỤC MỚI!', d.W / 2, d.H * 0.52, d.H * 0.035, currentTheme().accent, 'center', 'bold', currentTheme().accent, 15);
+        } else {
+            Render.text('Kỷ lục: ' + high, d.W / 2, d.H * 0.52, d.H * 0.03, '#8b949e', 'center');
+        }
+
         Render.text('OK: chơi lại    Back: menu', d.W / 2, d.H * 0.7, d.H * 0.025, '#57606a', 'center');
     }
 
@@ -278,11 +306,13 @@
         Render.beginFrame();
         Render.drawBackground();
         if (state !== 'menu') {
-            if (!settings.wrap) Render.drawWall(currentTheme());
             Render.drawObstacles(obstacles);
             if (food) Render.drawFood(food.x, food.y, currentTheme().food, food.bonus);
             if (snake) Render.drawSnake(snake, prevSnake, dir, t, currentTheme());
             Render.drawParticles();
+            Render.drawScorePopups();
+            Render.drawPlayAreaCover();
+            if (!settings.wrap) Render.drawWall(currentTheme());
             Render.drawHUD(score || 0, high || 0, currentDiff().label, currentTheme());
         }
         Render.drawVignette();
@@ -310,6 +340,8 @@
             t = Math.min(1, acc / interval);
         }
         Render.updateParticles(dt);
+        Render.updateScorePopups(dt);
+        Render.updateFoodTrails(dt);
         render();
         requestAnimationFrame(loop);
     }

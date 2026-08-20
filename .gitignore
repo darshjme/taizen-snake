@@ -1,0 +1,10 @@
+.manifest.tmp
+.commandcode/
+signature1.xml
+author-signature.xml
+*.wgt
+*.p12
+*.pem
+*.key
+*.sig
+.DS_Store

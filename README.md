@@ -1,83 +1,68 @@
 # Snake Game — Samsung Tizen TV
 
-Game rắn săn mồi chạy trên TV Samsung (Tizen OS), điều khiển bằng remote.
+A snake game for Samsung smart TVs (Tizen OS), controlled with the TV remote.
 
-## Tính năng
-- 3 cấp độ: **Dễ (cho bé)** / **Trung bình** / **Khó** (khó có chướng ngại vật)
-- Cài đặt: âm thanh, màu rắn (Xanh/Cyan/Neon), chế độ tường (chết khi đụng / xuyên tường)
-- Đồ hoạ: rắn uốn lượn, phát sáng, hạt khi ăn, rung màn hình khi thua, kỷ lục theo từng độ khó
+## Features
+- 3 difficulty levels: **Easy (for kids)** / **Medium** / **Hard** (hard has obstacles)
+- Settings: sound, snake color (Green/Cyan/Neon), wall mode (die on hit / wrap-around)
+- Graphics: smooth body movement, glow effects, particles when eating, screen shake on game over, per-difficulty high scores
 
-## Điều khiển
-| Remote | Hành động |
+## Controls
+| Remote | Action |
 |---|---|
-| Mũi tên | Di chuyển / điều hướng menu |
-| OK (Enter) | Chọn / bắt đầu / chơi lại |
-| Back | Tạm dừng khi đang chơi / quay lại menu |
-| Play/Pause | Tạm dừng |
+| Arrow keys | Move / navigate menu |
+| OK (Enter) | Select / start / play again |
+| Back | Pause during play / back to menu |
+| Play/Pause | Pause |
 
-## Chạy thử trên trình duyệt
+## Try it in a browser
 ```bash
-cd ~/snake-game-tizen
+cd snake-game-tizen
 python3 -m http.server 8000
 ```
-Mở http://localhost:8000 (phím mũi tên + Enter).
+Open http://localhost:8000 (arrow keys + Enter).
 
-## Cài lên TV Samsung bằng TizenBrew
+## Install on a Samsung TV
 
-### 1. Bật Developer Mode trên TV
-1. Mở **Apps** trên TV.
-2. Bấm dãy số `12345` trên remote.
-3. Bật **Developer mode = On**, nhập **IP máy tính** vào ô *Host PC IP*.
-4. OK → khởi động lại TV.
+### 1. Enable Developer Mode on the TV
+1. Open **Apps** on the TV.
+2. Press `12345` on the remote.
+3. Set **Developer mode = On**, enter your **PC IP** in the *Host PC IP* field.
+4. OK → the TV reboots.
 
-### 2. Cài TizenBrew (chỉ 1 lần)
-1. Tải **TizenBrew Installer Desktop**: https://github.com/reisxd/TizenBrewInstaller/releases/latest
-2. Chạy file (Linux/macOS: `chmod +x tizenbrew-installer-*` rồi chạy từ terminal).
-3. Bấm **Install TizenBrew**.
-4. Tizen 7+ (TV 2022 trở lên): đăng nhập Samsung account để tạo certificate theo hướng dẫn.
+### 2. Install TizenBrew (once)
+1. Download **TizenBrew Installer Desktop**: https://github.com/reisxd/TizenBrewInstaller/releases/latest
+2. Run it (Linux/macOS: `chmod +x tizenbrew-installer-*`, then run from terminal).
+3. Click **Install TizenBrew**.
+4. Tizen 7+ (2022 TVs and later): sign in with a Samsung account to create a certificate as instructed.
 
-### 3. Đóng gói `.wgt`
+### 3. Package the `.wgt`
 ```bash
-cd ~/snake-game-tizen
 tizen package -t wgt -- . -- SnakeGame.wgt
 ```
-Không có Tizen Studio: `zip -r SnakeGame.wgt .` (TizenBrew sẽ tự ký khi cài).
+Without Tizen Studio: `zip -r SnakeGame.wgt .` (TizenBrew signs it on install).
 
-### 4. Cài game
-Mở **TizenBrew** trên TV → **Package Manager** → cài `SnakeGame.wgt`.
+### 4. Install the game
+Open **TizenBrew** on the TV → **Package Manager** → install `SnakeGame.wgt`.
 
-## Cài trực tiếp bằng Tizen App Installer
+> TV and PC must be on the same LAN. Apps installed via Developer Mode may expire after ~30 days unless signed with an official certificate. If your TV requires a Samsung-signed package, use [Tizen App Installer CLI](https://github.com/Samsung/TizenAppInstallerCli) — it opens a browser to sign in with your Samsung account and signs the package for your TV's DUID.
 
-TV QA50LS03BAKXXV đang chạy Tizen 6.5, nên cần package có Samsung certificate. Binary đã chuẩn bị tại:
-
-```bash
-cd ~/tizen-app-installer-cli
-./TizenAppInstallerCli
+## Project structure
 ```
-
-Nếu không tự tìm thấy TV, nhập IP TV thủ công. Trong file picker chọn **Enter path manually**, sau đó nhập:
-
-```text
-/home/khanhphan/SnakeGame.wgt
-```
-
-Công cụ sẽ mở trình duyệt để đăng nhập Samsung account và ký package theo DUID của TV trước khi cài.
-
-> TV và PC phải cùng mạng LAN. App cài qua Developer Mode có thể hết hạn sau ~30 ngày nếu cert không phải loại chính thức.
-
-## Cấu trúc
-```
-config.xml          manifest Tizen (profile tv)
-index.html          trang chính
+config.xml          Tizen manifest (tv profile)
+index.html          main page
 css/style.css
-js/settings.js      độ khó + theme + lưu localStorage
-js/audio.js         âm thanh tự sinh (Web Audio)
-js/render.js        đồ hoạ canvas
+js/settings.js      difficulty + theme + localStorage
+js/audio.js         Web Audio-generated sounds
+js/render.js        canvas graphics
 js/game.js          logic + state machine + menu + input
-js/main.js          khởi động
-icon.png            icon launcher (512x512)
-assets/             icon trái cây (Twemoji, CC-BY 4.0)
+js/main.js          bootstrap
+icon.png            launcher icon (512x512)
+assets/             fruit icons (Twemoji, CC-BY 4.0)
 ```
 
-## Tín dụng hình ảnh
-Biểu tượng trái cây từ [Twemoji](https://github.com/jdecked/twemoji), giấy phép CC-BY 4.0.
+## Image credits
+Fruit icons from [Twemoji](https://github.com/jdecked/twemoji), licensed CC-BY 4.0.
+
+## License
+[MIT](LICENSE). Fruit icons (Twemoji) are CC-BY 4.0.
