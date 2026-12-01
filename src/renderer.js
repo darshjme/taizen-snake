@@ -381,8 +381,18 @@ function scenery(p, state, theme, v) {
       }
     }
   }
-  bevel(p, -0.22, -0.22, c + 0.44, r + 0.44, 0.38, t.edge);
-  bevel(p, -0.14, -0.14, c + 0.28, r + 0.28, 0.31, t.outside);
+  if (state.phase === 'title') {
+    bevel(p, -0.22, -0.22, c + 0.44, r + 0.44, 0.38, t.edge);
+    bevel(p, -0.14, -0.14, c + 0.28, r + 0.28, 0.31, t.outside);
+  } else {
+    // Paired edge lights mark where each lane continues on the opposite side.
+    for (let x = 0.5; x < c; x++) {
+      for (const y of [-0.2, r + 0.14]) rect(p, x - 0.11, y, 0.22, 0.06, t.edge);
+    }
+    for (let y = 0.5; y < r; y++) {
+      for (const x of [-0.2, c + 0.14]) rect(p, x, y - 0.11, 0.06, 0.22, t.edge);
+    }
+  }
   rect(p, 0, 0, c, r, t.floor);
   if (state.phase === 'title' && theme === 0) cityPrint(p, c, r);
   else gridFloor(p, c, r, theme, t);
@@ -480,13 +490,60 @@ function segment(p, x, y, dx, dy, t, index, isHead, width) {
   }
 }
 
+function shortestDelta(delta, period) {
+  return delta - Math.round(delta / period) * period;
+}
+
+// Split a polygon at the seam and translate its far side into the paired lane.
+// Splitting each axis also handles a facet or spark straddling a corner.
+function wrapPolygon(points, axis, period, emit) {
+  let min = points[axis], max = min;
+  for (let i = axis + 2; i < points.length; i += 2) {
+    min = Math.min(min, points[i]);
+    max = Math.max(max, points[i]);
+  }
+  if (min >= 0 && max <= period) {
+    emit(points);
+    return;
+  }
+  const edge = min < 0 ? 0 : period;
+  const offset = min < 0 ? period : -period;
+  const near = [], far = [];
+  const other = 1 - axis;
+  for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
+    const a = points[j + axis], b = points[i + axis];
+    const aOutside = edge === 0 ? a < edge : a > edge;
+    const bOutside = edge === 0 ? b < edge : b > edge;
+    if (aOutside !== bOutside) {
+      const t = (edge - a) / (b - a);
+      const cross = points[j + other] + t * (points[i + other] - points[j + other]);
+      near.push(axis === 0 ? edge : cross, axis === 0 ? cross : edge);
+      far.push(axis === 0 ? edge + offset : cross, axis === 0 ? cross : edge + offset);
+    }
+    if (bOutside) far.push(points[i] + (axis === 0 ? offset : 0), points[i + 1] + (axis === 1 ? offset : 0));
+    else near.push(points[i], points[i + 1]);
+  }
+  if (near.length >= 6) emit(near);
+  if (far.length >= 6) emit(far);
+}
+
+function wrapPen(p, cols, rows) {
+  return {
+    poly(points, color) {
+      wrapPolygon(points, 0, cols, band => wrapPolygon(band, 1, rows, tile => p.poly(tile, color)));
+    },
+  };
+}
+
 function currentBody(state, alpha) {
   const previous = state.previousBody || [],
     now = state.body || [];
   return now.map((point, i) => {
     const from = previous[Math.min(i, previous.length - 1)] || point;
-    if (Math.abs(from.x - point.x) + Math.abs(from.y - point.y) > 1) return { x: point.x + 0.5, y: point.y + 0.5 };
-    return { x: from.x + (point.x - from.x) * alpha + 0.5, y: from.y + (point.y - from.y) * alpha + 0.5 };
+    const dx = shortestDelta(point.x - from.x, state.cols);
+    const dy = shortestDelta(point.y - from.y, state.rows);
+    if (Math.abs(dx) + Math.abs(dy) > 1) return { x: point.x + 0.5, y: point.y + 0.5 };
+    return { x: from.x + dx * alpha + 0.5, y: from.y + dy * alpha + 0.5 };
   });
 }
 
@@ -559,26 +616,29 @@ function moving(p, state, alpha, time, theme, burst) {
   }
   const body = currentBody(state, alpha);
   const direction = state.direction || { x: 1, y: 0 };
+  const wrapped = wrapPen(p, state.cols, state.rows);
   drawFood(p, state.food, t, theme, time);
-  drawBurst(p, burst, t, time);
+  drawBurst(wrapped, burst, t, time);
   for (let i = body.length - 1; i >= 0; i--) {
     const pos = body[i],
       next = body[i - 1];
+    const atEdge = pos.x < 2 || pos.x > state.cols - 2 || pos.y < 2 || pos.y > state.rows - 2;
+    const pen = atEdge ? wrapped : p;
     let dx = direction.x,
       dy = direction.y;
     if (next) {
-      const vx = next.x - pos.x,
-        vy = next.y - pos.y,
+      const vx = shortestDelta(next.x - pos.x, state.cols),
+        vy = shortestDelta(next.y - pos.y, state.rows),
         length = Math.hypot(vx, vy);
       if (length > 0.02 && length < 1.8) {
         dx = vx / length;
         dy = vy / length;
-        line(p, pos.x, pos.y, next.x, next.y, 0.44, t.side);
+        line(pen, pos.x, pos.y, pos.x + vx, pos.y + vy, 0.44, t.side);
       }
     }
     // Taper scales on the final three links.
     const width = i === 0 ? 1 : Math.min(1, 0.52 + (body.length - 1 - i) * 0.21);
-    segment(p, pos.x, pos.y, dx, dy, t, i, i === 0, width);
+    segment(pen, pos.x, pos.y, dx, dy, t, i, i === 0, width);
   }
 }
 
@@ -707,7 +767,15 @@ export function createRenderer(canvas) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(backing, 0, 0);
       transform(ctx);
+      if (!title) {
+        // Canvas rasterizers can antialias a clipped polygon beyond its edge.
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, state.cols, state.rows);
+        ctx.clip();
+      }
       moving(canvasPen(ctx), state, blend, elapsedSeconds, theme, burst);
+      if (!title) ctx.restore();
     }
   }
   resize();

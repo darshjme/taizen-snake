@@ -11,47 +11,54 @@
 <body data-phase="title" data-world="0" data-level="1">
   <main class="cabinet">
     <header class="masthead">
-      <h1 class="wordmark"><img class="brand-mark" src="icon.png" alt=""><span>TAIZEN <em>SNAKE</em></span></h1>
+      <div class="wordmark">
+        <img class="brand-mark" src="icon.png" alt="">
+        <div>
+          <h1>TAIZEN <em>SNAKE</em></h1>
+          <p class="byline">by DARSHJME</p>
+        </div>
+      </div>
       <div class="scoreboard" aria-label="Scoreboard">
         <div class="stat"><span class="label">Score</span><strong id="score">0000</strong></div>
         <div class="stat personal-best"><span class="label">Best</span><strong id="best">0000</strong></div>
       </div>
     </header>
-    <div class="play-layout">
-      <section class="arena" aria-label="Snake arena">
-        <canvas id="board" aria-label="Snake game board">Your snake game board.</canvas>
-        <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div id="overlay" aria-live="polite">
-          <span class="panel-stripes" aria-hidden="true"></span>
-          <h2 id="overlay-title">Ready to run?</h2>
-          <p id="overlay-subtitle">Collect the glowing cores. Keep clear of walls and your tail.</p>
-          <button type="button" id="overlay-action">Start run</button>
+    <section class="campaign" aria-label="Current world and level">
+      <div class="world-print" aria-hidden="true">
+        <div class="disc"></div>
+        <div class="scene city">
+          <b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b>
         </div>
-      </section>
-      <aside class="rail" aria-label="Campaign">
-        <section class="world-card">
-          <div class="world-print" aria-hidden="true">
-            <div class="disc"></div>
-            <div class="scene city">
-              <b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b>
-            </div>
-            <div class="scene jungle"><i></i><i></i><i></i></div>
-            <div class="scene dojo"><i></i><i></i><i></i></div>
-            <div class="ground"></div>
-          </div>
-          <div class="world-copy">
-            <span class="label"><span class="status-light" aria-hidden="true"></span>World <span id="world-number">01</span> / 03</span>
-            <h2 id="world">Neon District</h2>
-          </div>
-        </section>
-        <section class="mission" aria-label="Level progress">
-          <div class="mission-heading"><span class="label">Level <span id="level">1</span></span><span class="pips" aria-hidden="true"><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i></span></div>
-          <h3 id="level-name">Signal Alley</h3>
-          <div class="objective"><span>Cores</span><strong id="progress">0 / 3</strong></div>
-          <div class="progress-track" aria-hidden="true"><i id="progress-fill"></i></div>
-        </section>
-      </aside>
-    </div>
+        <div class="scene jungle"><i></i><i></i><i></i></div>
+        <div class="scene dojo"><i></i><i></i><i></i></div>
+        <div class="ground"></div>
+      </div>
+      <div class="world-copy">
+        <div class="world-heading">
+          <span class="label"><span class="status-light" aria-hidden="true"></span>World <span id="world-number">01</span> / 03</span>
+          <h2 id="world">Neon District</h2>
+        </div>
+        <p id="world-description">Race through neon alleys beneath the city skyline.</p>
+      </div>
+      <div class="mission" aria-label="Level progress">
+        <div class="mission-heading"><span class="label">Level <span id="level">1</span></span><span class="pips" aria-hidden="true"><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i></span></div>
+        <h3 id="level-name">Signal Alley</h3>
+      </div>
+      <div class="core-counter">
+        <div class="objective"><span class="label">Cores</span><strong id="progress">0 / 3</strong></div>
+        <div class="progress-track" aria-hidden="true"><i id="progress-fill"></i></div>
+      </div>
+    </section>
+    <section class="arena" aria-label="Snake arena">
+      <canvas id="board" aria-label="Snake game board">Your snake game board.</canvas>
+      <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div id="overlay" aria-live="polite">
+        <span class="panel-stripes" aria-hidden="true"></span>
+        <h2 id="overlay-title">Ready to run?</h2>
+        <p id="overlay-subtitle">Collect cores. Cross any edge to wrap around. Avoid obstacles and your tail.</p>
+        <button type="button" id="overlay-action">Start run</button>
+      </div>
+    </section>
     <footer class="controls" aria-label="Game controls">
       <span><kbd class="arrows" aria-label="Arrow keys">← ↑ ↓ →</kbd> Steer</span>
       <span><kbd>OK / Enter</kbd> Select</span>

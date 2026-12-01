@@ -21,8 +21,10 @@ function explore(state, solids) {
   for (let i = 0; i < queue.length; i++) {
     const p = queue[i];
     for (const [dx, dy] of directions) {
-      const cell = { x: p.x + dx, y: p.y + dy };
-      if (cell.x < 0 || cell.x >= state.cols || cell.y < 0 || cell.y >= state.rows) continue;
+      const cell = {
+        x: (p.x + dx + state.cols) % state.cols,
+        y: (p.y + dy + state.rows) % state.rows,
+      };
       const id = key(cell);
       if (blocked.has(id) || paths.has(id)) continue;
       paths.set(id, { previous: key(p), move: [dx, dy] });
@@ -124,21 +126,58 @@ test('a vacating tail admits the head; another body segment ends the run', () =>
   assert.equal(game.state.phase, 'gameOver');
 });
 
-test('solid walls and board edges kill on contact; restart starts fresh', () => {
+test('internal obstacles end the run and restart starts fresh', () => {
   const game = createGame();
   game.start();
   game.turn(0, -1);
   for (let i = 0; i < 4; i++) game.step();
   assert.equal(game.state.phase, 'gameOver');
   assert.deepEqual(head(game), { x: 6, y: 4 });
-  game.start();
-  for (let i = 0; i < 18; i++) game.step();
-  assert.equal(game.state.phase, 'gameOver');
-  assert.deepEqual(head(game), { x: 23, y: 7 });
+
   game.start();
   assert.equal(game.state.phase, 'playing');
   assert.equal(game.state.score, 0);
   assert.equal(game.state.foodsEaten, 0);
+});
+
+test('each edge leads to the opposite edge and a pickup there grows the snake', () => {
+  const crossings = [
+    [[23, 7], [1, 0], [0, 7]],
+    [[0, 7], [-1, 0], [23, 7]],
+    [[10, 14], [0, 1], [10, 0]],
+    [[10, 0], [0, -1], [10, 14]],
+  ];
+  for (const [[x, y], [dx, dy], [toX, toY]] of crossings) {
+    const game = createGame(() => 0);
+    game.start();
+    const { state } = game;
+    state.body = [{ x, y }, { x: x - dx, y: y - dy }];
+    state.direction = { x: dx, y: dy };
+    state.food = { x: toX, y: toY };
+    const before = state.body;
+    game.step();
+    assert.deepEqual(head(game), { x: toX, y: toY });
+    assert.deepEqual(state.previousBody, before);
+    assert.deepEqual(state.body.slice(1), before);
+    assert.equal(state.phase, 'playing');
+    assert.equal(state.foodsEaten, 1);
+    assert.equal(state.score, 100);
+    game.step();
+    assert.deepEqual(head(game), { x: toX + dx, y: toY + dy });
+  }
+});
+
+test('wrapped moves detect body collisions and allow entry into a departing tail', () => {
+  for (const collision of [false, true]) {
+    const game = createGame();
+    game.start();
+    const body = [[23, 7], [23, 6], [0, 6], [0, 7]];
+    if (collision) body.push([0, 8]);
+    game.state.body = body.map(([x, y]) => ({ x, y }));
+    game.step();
+    assert.equal(game.state.phase, collision ? 'gameOver' : 'playing');
+    assert.deepEqual(head(game), { x: collision ? 23 : 0, y: 7 });
+  }
 });
 
 test('real steering completes all nine connected maps and unlocks replay', () => {

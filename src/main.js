@@ -12,8 +12,13 @@ let best = 0;
 try { best = Number(localStorage.getItem(bestKey)) || 0; } catch { /* Storage is optional. */ }
 
 const actionButton = element('overlay-action');
+const worldDescriptions = {
+  'Neon District': 'Race through neon alleys beneath the city skyline.',
+  'Jungle Front': 'Wind through jungle outposts and overgrown floodgates.',
+  'Night Dojo': 'Enter lantern-lit courtyards on the way to the final arena.'
+};
 const overlays = {
-  title: ['Ready to run?', 'Collect the glowing cores. Keep clear of walls and your tail.', 'Start run'],
+  title: ['Ready to run?', 'Collect cores. Cross any edge to wrap around. Avoid obstacles and your tail.', 'Start run'],
   paused: ['Paused', 'Press OK to keep playing or Back to return to the title.', 'Resume run'],
   levelClear: ['Level clear', '', 'Next level'],
   gameOver: ['Run over', '', 'Play again'],
@@ -39,6 +44,7 @@ function updateHud() {
   element('score').textContent = padded(score);
   element('best').textContent = padded(best);
   element('world').textContent = level.world;
+  element('world-description').textContent = worldDescriptions[level.world];
   element('world-number').textContent = String(world + 1).padStart(2, '0');
   element('level').textContent = levelIndex + 1;
   element('level-name').textContent = level.name;

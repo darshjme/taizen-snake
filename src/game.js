@@ -119,12 +119,14 @@ export function createGame(random = Math.random) {
     if (state.phase !== 'playing') return;
     if (turns.length) state.direction = turns.shift();
     const old = state.body;
-    const next = { x: old[0].x + state.direction.x, y: old[0].y + state.direction.y };
+    const next = {
+      x: (old[0].x + state.direction.x + COLS) % COLS,
+      y: (old[0].y + state.direction.y + ROWS) % ROWS,
+    };
     const growing = state.food && same(next, state.food);
     const solidLength = growing ? old.length : old.length - 1;
-    const outside = next.x < 0 || next.x >= COLS || next.y < 0 || next.y >= ROWS;
     state.previousBody = old;
-    if (outside || blocked.has(tile(next)) || old.some((p, i) => i < solidLength && same(p, next))) {
+    if (blocked.has(tile(next)) || old.some((p, i) => i < solidLength && same(p, next))) {
       state.phase = 'gameOver';
       turns.length = 0;
       return;

@@ -1,6 +1,6 @@
 # Taizen Snake
 
-An offline arcade game for Samsung Tizen TVs and The Freestyle. Steer a segmented snake through nine arenas, collect glowing cores, and clear the target before the walls close off your route. Each stage has a new layout and a faster pace. The best score is saved on the device.
+An offline arcade game for Samsung Tizen TVs and The Freestyle. Collect glowing cores across nine arenas. Cross any edge to emerge on the opposite side, and steer clear of interior obstacles and your tail. Each stage has a new layout and a faster pace. The best score is saved on the device.
 
 ![Taizen Snake on the opening stage](docs/title.png)
 
