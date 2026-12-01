@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://yourdomain/SnakeGame" version="1.2.0" viewmodes="maximized">
-    <tizen:application id="SnkGmA7xQ2.SnakeGame" package="SnkGmA7xQ2" required_version="3.0"/>
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="https://github.com/darshjme/taizen-snake" version="1.0.0" viewmodes="maximized">
+    <tizen:application id="TaizSnake1.TaizenSnake" package="TaizSnake1" required_version="6.5"/>
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>
     <icon src="icon.png"/>
     <tizen:profile name="tv-samsung"/>
-    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
-    <name>Snake Game</name>
+    <name xml:lang="en">Taizen Snake</name>
+    <name>Taizen Snake</name>
 </widget>

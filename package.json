@@ -1,0 +1,18 @@
+{
+  "name": "taizen-snake",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A nine-stage arcade Snake game for Samsung Tizen TVs and projectors.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.150.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

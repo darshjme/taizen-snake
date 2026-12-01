@@ -1,68 +1,47 @@
-# Snake Game — Samsung Tizen TV
+# Taizen Snake
 
-A snake game for Samsung smart TVs (Tizen OS), controlled with the TV remote.
+An offline arcade game for Samsung Tizen TVs and The Freestyle. Steer a segmented snake through nine arenas, collect glowing cores, and clear the target before the walls close off your route. Each stage has a new layout and a faster pace. The best score is saved on the device.
 
-## Features
-- 3 difficulty levels: **Easy (for kids)** / **Medium** / **Hard** (hard has obstacles)
-- Settings: sound, snake color (Green/Cyan/Neon), wall mode (die on hit / wrap-around)
-- Graphics: smooth body movement, glow effects, particles when eating, screen shake on game over, per-difficulty high scores
+![Taizen Snake on the opening stage](docs/title.png)
+
+| World | Stages |
+| --- | --- |
+| Neon District · cyberpunk city | Signal Alley, Night Market, Relay Station |
+| Jungle Front · jungle commando arcade | Moss Landing, Floodgate Run, Canopy Outpost |
+| Night Dojo · street-fighting tournament | Lantern Court, Mirror Hall, Crown Arena |
 
 ## Controls
-| Remote | Action |
-|---|---|
-| Arrow keys | Move / navigate menu |
-| OK (Enter) | Select / start / play again |
-| Back | Pause during play / back to menu |
-| Play/Pause | Pause |
 
-## Try it in a browser
-```bash
-cd snake-game-tizen
-python3 -m http.server 8000
-```
-Open http://localhost:8000 (arrow keys + Enter).
+| Remote | Keyboard | Action |
+| --- | --- | --- |
+| Direction pad | Arrow keys | Steer. Two turns can be queued. |
+| OK | Enter or Space | Start, pause, resume, advance or replay. |
+| Back | Esc | Pause during play. Press again to return to the title. |
+| Back on the title | | Exit on Tizen. |
 
-## Install on a Samsung TV
+## Build and play
 
-### 1. Enable Developer Mode on the TV
-1. Open **Apps** on the TV.
-2. Press `12345` on the remote.
-3. Set **Developer mode = On**, enter your **PC IP** in the *Host PC IP* field.
-4. OK → the TV reboots.
+Use Node.js 22, npm, and the Info-ZIP `zip` command.
 
-### 2. Install TizenBrew (once)
-1. Download **TizenBrew Installer Desktop**: https://github.com/reisxd/TizenBrewInstaller/releases/latest
-2. Run it (Linux/macOS: `chmod +x tizenbrew-installer-*`, then run from terminal).
-3. Click **Install TizenBrew**.
-4. Tizen 7+ (2022 TVs and later): sign in with a Samsung account to create a certificate as instructed.
-
-### 3. Package the `.wgt`
-```bash
-tizen package -t wgt -- . -- SnakeGame.wgt
-```
-Without Tizen Studio: `zip -r SnakeGame.wgt .` (TizenBrew signs it on install).
-
-### 4. Install the game
-Open **TizenBrew** on the TV → **Package Manager** → install `SnakeGame.wgt`.
-
-> TV and PC must be on the same LAN. Apps installed via Developer Mode may expire after ~30 days unless signed with an official certificate. If your TV requires a Samsung-signed package, use [Tizen App Installer CLI](https://github.com/Samsung/TizenAppInstallerCli) — it opens a browser to sign in with your Samsung account and signs the package for your TV's DUID.
-
-## Project structure
-```
-config.xml          Tizen manifest (tv profile)
-index.html          main page
-css/style.css
-js/settings.js      difficulty + theme + localStorage
-js/audio.js         Web Audio-generated sounds
-js/render.js        canvas graphics
-js/game.js          logic + state machine + menu + input
-js/main.js          bootstrap
-icon.png            launcher icon (512x512)
-assets/             fruit icons (Twemoji, CC-BY 4.0)
+```sh
+npm ci
+npm test
+npm run build
 ```
 
-## Image credits
-Fruit icons from [Twemoji](https://github.com/jdecked/twemoji), licensed CC-BY 4.0.
+Open `dist/index.html` directly in a desktop browser. The release widget is `dist/Taizen-Snake.wgt`. All code, art and sound run locally. Three.js batches the arena and moving pieces into two draws, interpolates the snake between game ticks, and caps the rendering resolution. Canvas2D renders the same art when WebGL is unavailable.
 
-## License
-[MIT](LICENSE). Fruit icons (Twemoji) are CC-BY 4.0.
+## Install on a Samsung TV or projector
+
+Download the unsigned widget from [Releases](https://github.com/darshjme/taizen-snake/releases). Enable Developer Mode on the TV, set its host PC address to the computer's LAN address, and restart the TV. Samsung's [device setup guide](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-device.html) describes the pairing steps.
+
+With [Apps2Samsung CLI](https://github.com/Apps2Samsung/Apps2Samsung), replace `YOUR_TV_IP` with the TV's address and run these commands from the folder containing the download. The installer signs the widget for development use.
+
+```sh
+apps2samsung-cli install Taizen-Snake.wgt --tv YOUR_TV_IP --tizen-cert public
+apps2samsung-cli launch TaizSnake1.TaizenSnake --tv YOUR_TV_IP
+```
+
+## Credits
+
+Taizen Snake builds on Phan Khánh’s [Snake Game for Tizen](https://github.com/pvk689/snake-game-tizen). The game and Three.js use the MIT License. The new arena artwork, posters and snake are original. The upstream fruit icons in earlier revisions are from [Twemoji](https://github.com/jdecked/twemoji) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
