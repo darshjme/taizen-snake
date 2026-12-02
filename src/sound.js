@@ -29,6 +29,7 @@ function tone(frequency, duration, delay, endFrequency) {
 export function playCue(event, count = 0) {
   switch (event) {
     case 'food': tone(380 + count * 40, .11, 0, 830); break;
+    case 'power': tone(470, .10, 0, 720); tone(940, .14, .09); break;
     case 'start': tone(440, .09, 0); tone(660, .14, .09); break;
     case 'clear': [523, 659, 784, 1047].forEach((f, i) => tone(f, .15, i * .085)); break;
     case 'crash': tone(330, .28, 0, 65); break;

@@ -192,3 +192,35 @@ body[data-level="9"] .stage-pip { background: var(--accent); }
   .wordmark { gap: .36em; }
 }
 @media (prefers-reduced-motion: reduce) { #progress-fill { transition: none; } }
+
+#bonus-board { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; background: var(--ink); }
+#board[hidden], #bonus-board[hidden], #equipment[hidden], #overlay[hidden] { display: none; }
+.lives-stat strong { color: var(--mint); }
+.credit-stat strong { color: #ffd487; }
+#equipment { padding-right: 1em; border-right: 1px solid var(--line); color: var(--accent); }
+#menu-actions { display: flex; flex-wrap: wrap; gap: .45em; }
+#menu-actions button {
+  cursor: pointer; appearance: none; border: 1px solid #64736e; border-radius: 0;
+  background: #182325; color: var(--paper); line-height: 1.1;
+  font-family: inherit; font-size: 1em; font-weight: 750; padding: .55em .8em;
+}
+#menu-actions .selected { color: #0b1512; background: var(--accent); border-color: var(--accent); box-shadow: inset 0 -.15em #0003; }
+#menu-actions button:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+#menu-actions button:disabled { color: #a4afaa; border-color: #4b5553; background: #192022; cursor: default; }
+#overlay-action:after { content: none; }
+body[data-phase="shop"] #overlay { width: 66%; }
+body[data-phase="bonusResult"] #overlay, body[data-phase="bonusIntro"] #overlay,
+body[data-phase="bonusPaused"] #overlay { left: 50%; transform: translateX(-50%); }
+@media (max-aspect-ratio: 6/5) {
+  .masthead { flex-wrap: wrap; gap: .5em; }
+  .scoreboard { flex: 1; justify-content: flex-end; }
+  .controls { gap: .6em; flex-wrap: wrap; }
+  #equipment { font-size: .95em; }
+  body[data-phase="shop"] #overlay, #overlay { width: 92%; }
+}
+@media (max-width: 520px) {
+  .wordmark { font-size: 21px; }
+  .masthead .stat strong { font-size: 17px; }
+  .scoreboard { gap: .7em; }
+  .masthead .personal-best { padding-left: .6em; }
+}

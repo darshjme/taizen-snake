@@ -19,7 +19,9 @@
         </div>
       </div>
       <div class="scoreboard" aria-label="Scoreboard">
-        <div class="stat"><span class="label">Score</span><strong id="score">0000</strong></div>
+        <div class="stat lives-stat"><span class="label">Lives</span><strong id="lives">3</strong></div>
+        <div class="stat credit-stat"><span class="label">Credits</span><strong id="credits">0</strong></div>
+        <div class="stat"><span class="label" id="score-label">Score</span><strong id="score">0000</strong></div>
         <div class="stat personal-best"><span class="label">Best</span><strong id="best">0000</strong></div>
       </div>
     </header>
@@ -35,34 +37,36 @@
       </div>
       <div class="world-copy">
         <div class="world-heading">
-          <span class="label"><span class="status-light" aria-hidden="true"></span>World <span id="world-number">01</span> / 03</span>
+          <span class="label"><span class="status-light" aria-hidden="true"></span><span id="world-index">World <span id="world-number">01</span> / 03</span></span>
           <h2 id="world">Neon District</h2>
         </div>
         <p id="world-description">Race through neon alleys beneath the city skyline.</p>
       </div>
       <div class="mission" aria-label="Level progress">
-        <div class="mission-heading"><span class="label">Level <span id="level">1</span></span><span class="pips" aria-hidden="true"><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i></span></div>
+        <div class="mission-heading"><span class="label"><span id="level-label">Level</span> <span id="level">1</span></span><span class="pips" aria-hidden="true"><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i><i class="stage-pip"></i></span></div>
         <h3 id="level-name">Signal Alley</h3>
       </div>
       <div class="core-counter">
-        <div class="objective"><span class="label">Cores</span><strong id="progress">0 / 3</strong></div>
+        <div class="objective"><span class="label" id="progress-label">Cores</span><strong id="progress">0 / 3</strong></div>
         <div class="progress-track" aria-hidden="true"><i id="progress-fill"></i></div>
       </div>
     </section>
     <section class="arena" aria-label="Snake arena">
       <canvas id="board" aria-label="Snake game board">Your snake game board.</canvas>
+      <canvas id="bonus-board" aria-label="Bonus arcade board" hidden></canvas>
       <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div id="overlay" aria-live="polite">
         <span class="panel-stripes" aria-hidden="true"></span>
         <h2 id="overlay-title">Ready to run?</h2>
-        <p id="overlay-subtitle">Collect cores. Cross any edge to wrap around. Avoid obstacles and your tail.</p>
-        <button type="button" id="overlay-action">Start run</button>
+        <p id="overlay-subtitle">Collect cores, dodge patrols and wrap across any edge. Pause to spend your credits.</p>
+        <div id="menu-actions" aria-label="Game actions"><button type="button" id="overlay-action" class="selected">Start run</button></div>
       </div>
     </section>
     <footer class="controls" aria-label="Game controls">
-      <span><kbd class="arrows" aria-label="Arrow keys">← ↑ ↓ →</kbd> Steer</span>
-      <span><kbd>OK / Enter</kbd> Select</span>
-      <span><kbd>Back / Esc</kbd> Pause</span>
+      <strong id="equipment" hidden></strong>
+      <span><kbd class="arrows" aria-label="Arrow keys">← ↑ ↓ →</kbd> <span id="dir-hint">Choose</span></span>
+      <span><kbd>OK / Enter</kbd> <span id="ok-hint">Select</span></span>
+      <span><kbd>Back / Esc</kbd> <span id="back-hint">Back</span></span>
     </footer>
   </main>
   <script type="module" src="src/main.js"></script>

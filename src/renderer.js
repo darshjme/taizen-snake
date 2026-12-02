@@ -362,7 +362,8 @@ function scenery(p, state, theme, v) {
   const t = palettes[theme],
     c = state.cols,
     r = state.rows;
-  rect(p, v.left, v.top, v.width, v.height, t.outside);
+  // The camera can pull back and roll slightly beyond the resting frame.
+  rect(p, v.left - v.width * 0.15, v.top - v.height * 0.15, v.width * 1.3, v.height * 1.3, t.outside);
   // Fine rails extend through the spare margin when the display is extra wide.
   for (const side of [-1, 1]) {
     const bx = side < 0 ? -0.6 : c + 0.6;
@@ -408,6 +409,16 @@ function scenery(p, state, theme, v) {
       }
     }
   if (state.phase === 'title') return;
+  for (const patrol of state.enemies || []) {
+    // The two stops and dashed track reveal the whole patrol before it moves.
+    const y = patrol.y + 0.5;
+    for (let x = patrol.left; x < patrol.right; x++) {
+      line(p, x + 0.72, y, x + 1.28, y, 0.055, 0x99594f);
+    }
+    for (const end of [patrol.left, patrol.right]) {
+      line(p, end + 0.50, y - 0.14, end + 0.50, y + 0.14, 0.065, 0xd6806c);
+    }
+  }
   for (const cell of state.obstacles || []) {
     const x = cell.x,
       y = cell.y;
@@ -447,6 +458,45 @@ function drawFood(p, food, t, theme, time) {
     p.poly([x + 0.06, h - 0.04, x + 0.25, h - 0.04, x, h + 0.31], t.gem);
     if (theme === 2) rect(p, x - 0.09, h + 0.3, 0.18, 0.045, t.food);
   }
+}
+
+function drawPowerup(p, item, time) {
+  if (!item) return;
+  const x = item.x + 0.5,
+    y = item.y + 0.5;
+  const h = y + 0.035 * Math.sin(time * 2.4);
+  if (item.type === 'shield') {
+    // The pointed base and split metal face read even on a small projected tile.
+    p.poly([x - 0.36, h - 0.28, x, h - 0.41, x + 0.36, h - 0.28, x + 0.31, h + 0.12, x, h + 0.41, x - 0.31, h + 0.12], 0x9dfaff);
+    p.poly([x - 0.26, h - 0.21, x, h - 0.3, x + 0.26, h - 0.21, x + 0.22, h + 0.08, x, h + 0.29, x - 0.22, h + 0.08], 0x09859c);
+    p.poly([x, h - 0.28, x + 0.23, h - 0.2, x + 0.19, h + 0.07, x, h + 0.26], 0x174b70);
+    line(p, x - 0.14, h - 0.05, x - 0.03, h + 0.07, 0.076, 0xffffff);
+    line(p, x - 0.03, h + 0.07, x + 0.16, h - 0.12, 0.076, 0xffffff);
+  } else {
+    bevel(p, x - 0.39, h - 0.32, 0.78, 0.64, 0.14, 0xffdf78);
+    bevel(p, x - 0.33, h - 0.26, 0.66, 0.52, 0.11, 0x613777);
+    for (const dx of [-0.19, 0.03]) {
+      line(p, x + dx, h - 0.15, x + dx + 0.13, h, 0.078, 0xffeb92);
+      line(p, x + dx + 0.13, h, x + dx, h + 0.15, 0.078, 0xffeb92);
+    }
+  }
+}
+
+function drawPatrol(p, enemy, alpha) {
+  const x = enemy.previousX + (enemy.x - enemy.previousX) * alpha + 0.5;
+  const y = enemy.previousY + (enemy.y - enemy.previousY) * alpha + 0.5;
+  const facing = enemy.dx < 0 ? -1 : 1;
+  for (const side of [-1, 1]) {
+    const wing = y + side * 0.35;
+    line(p, x - facing * 0.24, y + side * 0.12, x - facing * 0.37, wing, 0.12, 0xff654c);
+    line(p, x - facing * 0.37, wing, x + facing * 0.12, wing, 0.11, 0xff9970);
+  }
+  bevel(p, x - 0.34, y - 0.23, 0.68, 0.46, 0.13, 0x811f35);
+  p.poly(
+    [x - facing * 0.23, y - 0.18, x + facing * 0.14, y - 0.18, x + facing * 0.37, y, x + facing * 0.14, y + 0.18, x - facing * 0.23, y + 0.18],
+    0xef5349,
+  );
+  line(p, x + facing * 0.1, y - 0.11, x + facing * 0.1, y + 0.11, 0.095, 0xffedb7);
 }
 
 function segment(p, x, y, dx, dy, t, index, isHead, width) {
@@ -618,6 +668,8 @@ function moving(p, state, alpha, time, theme, burst) {
   const direction = state.direction || { x: 1, y: 0 };
   const wrapped = wrapPen(p, state.cols, state.rows);
   drawFood(p, state.food, t, theme, time);
+  drawPowerup(p, state.powerup, time);
+  for (const enemy of state.enemies || []) drawPatrol(p, enemy, alpha);
   drawBurst(wrapped, burst, t, time);
   for (let i = body.length - 1; i >= 0; i--) {
     const pos = body[i],
@@ -639,6 +691,9 @@ function moving(p, state, alpha, time, theme, burst) {
     // Taper scales on the final three links.
     const width = i === 0 ? 1 : Math.min(1, 0.52 + (body.length - 1 - i) * 0.21);
     segment(pen, pos.x, pos.y, dx, dy, t, i, i === 0, width);
+    if (i === 0 && state.shield) {
+      ring(pen, pos.x, pos.y, 0.6, 0.055, 0x91f6ff, 8, Math.PI / 8);
+    }
   }
 }
 
@@ -647,6 +702,31 @@ function viewFor(width, height, cols, rows) {
   const w = width / scale,
     h = height / scale;
   return { left: (cols - w) / 2, top: (rows - h) / 2, width: w, height: h, scale };
+}
+
+const shotLength = { start: 1.1, pickup: 0.42, impact: 0.48, clear: 1.25 };
+const still = { zoom: 1, x: 0, y: 0, roll: 0 };
+
+function frameShot(shot, elapsed, dir) {
+  if (shot.start === null) {
+    shot.start = elapsed;
+    shot.direction = dir || { x: 1, y: 0 };
+  }
+  const u = Math.min(1, Math.max(0, (elapsed - shot.start) / shotLength[shot.name]));
+  if (u >= 1) return still;
+  const tail = (1 - u) * (1 - u);
+  if (shot.name === 'start') {
+    return { zoom: 1 - 0.115 * tail, x: -0.28 * tail, y: 0.36 * tail, roll: -0.016 * tail };
+  }
+  const pulse = Math.sin(u * Math.PI);
+  if (shot.name === 'clear') {
+    return { zoom: 1 - 0.075 * pulse * pulse, x: 0, y: -0.23 * pulse * pulse, roll: 0.012 * pulse * pulse };
+  }
+  if (shot.name === 'impact') {
+    const recoil = Math.sin(u * Math.PI * 5) * tail;
+    return { zoom: 1 - 0.025 * pulse, x: 0.24 * recoil * shot.direction.x, y: 0.24 * recoil * shot.direction.y, roll: 0.012 * recoil };
+  }
+  return { zoom: 1 + 0.022 * pulse * pulse, x: 0.07 * pulse * shot.direction.x, y: 0.07 * pulse * shot.direction.y, roll: 0 };
 }
 
 export function createRenderer(canvas) {
@@ -664,9 +744,14 @@ export function createRenderer(canvas) {
     cached = null,
     view,
     disposed = false;
-  let lastScore = null,
-    lastLevel = null,
-    burst = null;
+  let burst = null, pickupPending = false;
+  let shot = null;
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  function cue(name) {
+    pickupPending = name === 'pickup';
+    if (!pickupPending) burst = null;
+    if (typeof shotLength[name] === 'number' && !reducedMotion?.matches) shot = { name, start: null };
+  }
   try {
     const glOptions = { alpha: false, antialias: true, depth: false, stencil: false, powerPreference: 'low-power' };
     const gl = canvas.getContext('webgl2', glOptions) || canvas.getContext('webgl', glOptions);
@@ -717,7 +802,7 @@ export function createRenderer(canvas) {
       surface.height = backing.height = h;
     }
   }
-  function transform(context) {
+  function baseTransform(context) {
     context.setTransform(view.scale, 0, 0, view.scale, -view.left * view.scale, -view.top * view.scale);
   }
   function draw(state, alpha = 1, elapsedSeconds = 0) {
@@ -727,12 +812,11 @@ export function createRenderer(canvas) {
     const level = state.levelIndex || 0,
       theme = Math.max(0, Math.min(2, Math.floor(level / 3)));
     const title = state.phase === 'title';
-    if (lastLevel !== level || title || state.score < lastScore) burst = null;
-    else if (lastScore !== null && state.score > lastScore && state.body.length) {
+    if (title) burst = null;
+    else if (pickupPending && state.body.length) {
       burst = { x: state.body[0].x + 0.5, y: state.body[0].y + 0.5, time: elapsedSeconds };
     }
-    lastScore = state.score;
-    lastLevel = level;
+    pickupPending = false;
     if (
       !cached ||
       cached.cols !== state.cols ||
@@ -743,30 +827,51 @@ export function createRenderer(canvas) {
     ) {
       view = viewFor(width, height, state.cols, state.rows);
       if (renderer) {
-        camera.left = view.left;
-        camera.right = view.left + view.width;
-        camera.top = view.top;
-        camera.bottom = view.top + view.height;
+        camera.left = -view.width / 2;
+        camera.right = view.width / 2;
+        camera.top = -view.height / 2;
+        camera.bottom = view.height / 2;
         camera.updateProjectionMatrix();
         fixed.begin();
         scenery(fixed, state, theme, view);
         fixed.end();
       } else {
-        transform(backgroundCtx);
+        baseTransform(backgroundCtx);
         scenery(canvasPen(backgroundCtx), state, theme, view);
       }
       cached = { cols: state.cols, rows: state.rows, level, title, obstacles: state.obstacles };
     }
     const blend = Math.max(0, Math.min(1, alpha));
+    if (title || reducedMotion?.matches) shot = null;
+    const pose = shot ? frameShot(shot, elapsedSeconds, state.direction) : still;
+    if (pose === still) shot = null;
+    const cx = state.cols / 2 + pose.x, cy = state.rows / 2 + pose.y;
     if (renderer) {
+      camera.position.x = cx;
+      camera.position.y = cy;
+      camera.rotation.z = pose.roll;
+      if (camera.zoom !== pose.zoom) {
+        camera.zoom = pose.zoom;
+        camera.updateProjectionMatrix();
+      }
       live.begin();
       moving(live, state, blend, elapsedSeconds, theme, burst);
       live.end();
       renderer.render(scene, camera);
     } else if (ctx) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(backing, 0, 0);
-      transform(ctx);
+      if (pose === still) {
+        ctx.drawImage(backing, 0, 0);
+        baseTransform(ctx);
+      } else {
+        ctx.fillStyle = css(palettes[theme].outside);
+        ctx.fillRect(0, 0, width, height);
+        const scale = pose.zoom * view.scale;
+        const a = scale * Math.cos(pose.roll), b = -scale * Math.sin(pose.roll);
+        // Inverse camera pose projects the cached arena and foreground together.
+        ctx.setTransform(a, b, -b, a, width / 2 - a * cx + b * cy, height / 2 - b * cx - a * cy);
+        ctx.drawImage(backing, view.left, view.top, view.width, view.height);
+      }
       if (!title) {
         // Canvas rasterizers can antialias a clipped polygon beyond its edge.
         ctx.save();
@@ -782,6 +887,7 @@ export function createRenderer(canvas) {
   return {
     draw,
     resize,
+    cue,
     mode: renderer ? 'webgl' : '2d',
     dispose() {
       disposed = true;

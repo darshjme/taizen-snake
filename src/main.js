@@ -1,148 +1,209 @@
-import { createGame, LEVELS } from './game.js';
+import { createGame, LEVELS, SHOP_ITEMS, CONTINUE_COST } from './game.js';
 import { createRenderer } from './renderer.js';
+import { createBonus } from './bonus.js';
+import { createMenu, showHud } from './hud.js';
 import { enableAudio, playCue } from './sound.js';
 
-const game = createGame();
-const { state } = game;
-const element = id => document.getElementById(id);
-const renderer = createRenderer(element('board'));
+const game = createGame(), { state } = game;
+const renderer = createRenderer(document.getElementById('board'));
+const bonusBoard = document.getElementById('bonus-board');
+const menu = createMenu(act);
 document.body.dataset.renderer = renderer.mode;
 const bestKey = 'taizen-snake.best.v1';
 let best = 0;
 try { best = Number(localStorage.getItem(bestKey)) || 0; } catch { /* Storage is optional. */ }
+const bonusAfter = { 2: 'blocks', 5: 'maze' };
+const bonusNames = { blocks: 'Stack Relay', maze: 'Beacon Run' };
+const purchaseMessages = { life: 'Extra life added.', shield: 'Shield armed.', multiplier: 'Your next three cores score double.' };
+const storeOption = ['store', 'Open store'];
+let screen = '', receipt = '', bonus, practice = false;
+let carry = 0, previousTime, lastDraw = -Infinity, animation, elapsed = 0;
+const phase = () => screen || state.phase;
 
-const actionButton = element('overlay-action');
-const worldDescriptions = {
-  'Neon District': 'Race through neon alleys beneath the city skyline.',
-  'Jungle Front': 'Wind through jungle outposts and overgrown floodgates.',
-  'Night Dojo': 'Enter lantern-lit courtyards on the way to the final arena.'
-};
-const overlays = {
-  title: ['Ready to run?', 'Collect cores. Cross any edge to wrap around. Avoid obstacles and your tail.', 'Start run'],
-  paused: ['Paused', 'Press OK to keep playing or Back to return to the title.', 'Resume run'],
-  levelClear: ['Level clear', '', 'Next level'],
-  gameOver: ['Run over', '', 'Play again'],
-  won: ['Circuit complete!', 'You cleared all nine stages.', 'Play again']
-};
-let lastHud = '';
-const padded = number => String(number).padStart(4, '0');
-
-function updateHud() {
-  const { phase, levelIndex, score, foodsEaten } = state;
-  const key = [phase, levelIndex, score, foodsEaten].join('/');
-  if (key === lastHud) return;
-  lastHud = key;
-  const level = LEVELS[levelIndex];
-  const world = Math.floor(levelIndex / 3);
-  if (score > best) {
-    best = score;
+function sync() {
+  if (state.score > best) {
+    best = state.score;
     try { localStorage.setItem(bestKey, String(best)); } catch { /* Continue in memory. */ }
   }
-  document.body.dataset.phase = phase;
-  document.body.dataset.world = world;
-  document.body.dataset.level = levelIndex + 1;
-  element('score').textContent = padded(score);
-  element('best').textContent = padded(best);
-  element('world').textContent = level.world;
-  element('world-description').textContent = worldDescriptions[level.world];
-  element('world-number').textContent = String(world + 1).padStart(2, '0');
-  element('level').textContent = levelIndex + 1;
-  element('level-name').textContent = level.name;
-  element('progress').textContent = foodsEaten + ' / ' + level.goal;
-  element('progress-fill').style.width = (100 * foodsEaten / level.goal) + '%';
-  const panel = overlays[phase];
-  element('overlay').hidden = !panel;
-  if (panel) {
-    element('overlay-title').textContent = panel[0];
-    let detail = panel[1];
-    if (phase === 'levelClear') detail = 'Up next · ' + LEVELS[levelIndex + 1].name;
-    if (phase === 'gameOver') detail = level.name + ' · Final score ' + score;
-    element('overlay-subtitle').textContent = detail;
-    actionButton.textContent = panel[2];
+  const view = phase(), upcoming = bonusAfter[state.levelIndex];
+  const returningToSnake = !bonus && !bonusBoard.hidden;
+  showHud(state, view, bonus, practice, best);
+  if (returningToSnake) renderer.resize();
+  switch (view) {
+    case 'title':
+      return menu.show('Ready to run?', 'Collect cores, dodge patrols and wrap across any edge. Pause to spend your credits.', [['start', 'Start run'], ['arcade', 'Bonus arcade']]);
+    case 'paused':
+      return menu.show('Paused', 'Each point earns a credit. Spend credits here and keep your score.', [['resume', 'Resume run'], storeOption, ['title', 'End run']]);
+    case 'lifeLost':
+      return menu.show('Snake down', state.lives + (state.lives === 1 ? ' life' : ' lives') + ' left. Your cores and credits carry over.', [['respawn', 'Respawn'], storeOption]);
+    case 'levelClear':
+      return menu.show('Level clear', '+' + state.clearReward + ' score and credits. Next up · ' + (bonusNames[upcoming] || LEVELS[state.levelIndex + 1].name), [['next', upcoming ? 'Enter bonus' : 'Next level'], storeOption]);
+    case 'gameOver': {
+      const affordable = state.credits >= CONTINUE_COST;
+      return menu.show('Out of lives', 'Continue this stage for ' + CONTINUE_COST + ' credits. Your score is ' + state.score + '.', [['continue', 'Continue · ' + CONTINUE_COST, !affordable], ['start', 'New run']]);
+    }
+    case 'won':
+      return menu.show('Circuit complete!', 'All nine stages cleared. Final reward +' + state.clearReward + ' · Score ' + state.score + '.', [['start', 'Play again'], ['arcade', 'Bonus arcade']]);
+    case 'shop': {
+      const stock = SHOP_ITEMS.map(item => ['buy-' + item.id, item.name + ' · ' + item.price, !game.canBuy(item.id)]);
+      return menu.show('Credit store', receipt || 'Shield blocks one hit. Double cores boosts three pickups. Credits last for this run.', [...stock, ['closeStore', 'Return']]);
+    }
+    case 'arcade':
+      return menu.show('Bonus arcade', 'Practice either game. In the campaign, bonus points also earn credits after stages 3 and 6.', [['blocks', bonusNames.blocks], ['maze', bonusNames.maze], ['leaveArcade', 'Return']]);
+    case 'bonusIntro':
+      return menu.show(bonus.state.title, bonus.state.instructions, [['playBonus', 'Start round']]);
+    case 'bonusPaused':
+      return menu.show('Round paused', bonus.state.instructions, [['playBonus', 'Resume round'], ['finishBonus', 'Finish round']]);
+    case 'bonusResult':
+      return menu.show(bonus.state.won ? 'Bonus cleared!' : 'Round complete', practice ? 'Practice score · ' + bonus.state.points : '+' + bonus.state.points + ' score and credits earned.', [['nextBonus', practice ? 'Back to arcade' : 'Next level']]);
+    default: menu.show(null);
   }
 }
 
-let carry = 0;
-let previousTime;
-let lastDraw = -Infinity;
-let animation;
-let elapsed = 0;
-function resetClock() {
-  carry = 0;
-  previousTime = undefined;
-  lastDraw = -Infinity;
+function cue(camera, sound, count) {
+  renderer.cue(camera);
+  playCue(sound, count);
 }
-function frame(time) {
-  const delta = previousTime === undefined ? 0 : Math.min(100, time - previousTime);
-  previousTime = time;
-  elapsed += delta / 1000;
-  const stepMs = LEVELS[state.levelIndex].stepMs;
-  if (state.phase === 'playing') {
-    carry += delta;
-    while (carry >= stepMs && state.phase === 'playing') {
-      carry -= stepMs;
-      const oldCount = state.foodsEaten;
-      game.step();
-      if (state.phase === 'gameOver') playCue('crash');
-      else if (state.phase === 'levelClear' || state.phase === 'won') playCue('clear');
-      else if (oldCount !== state.foodsEaten) playCue('food', state.foodsEaten);
-      updateHud();
+function enterBonus(kind, isPractice) {
+  practice = isPractice;
+  bonus = createBonus(kind);
+  screen = 'bonusIntro';
+}
+function finishBonus() {
+  if (!practice) game.grantBonus(bonus.state.points);
+  screen = 'bonusResult';
+  playCue(bonus.state.won ? 'clear' : 'food');
+}
+function startNextStage() {
+  game.advance();
+  screen = '';
+  cue('start', 'start');
+}
+function act(action) {
+  enableAudio();
+  switch (action) {
+    case 'start': game.start(); screen = ''; cue('start', 'start'); break;
+    case 'resume': game.resume(); break;
+    case 'store': receipt = ''; screen = 'shop'; break;
+    case 'closeStore': screen = ''; break;
+    case 'continue':
+      if (game.continueRun()) cue('start', 'start');
+      break;
+    case 'respawn': game.respawn(); cue('start', 'start'); break;
+    case 'title': game.reset(); screen = ''; break;
+    case 'next':
+      if (bonusAfter[state.levelIndex]) enterBonus(bonusAfter[state.levelIndex], false);
+      else startNextStage();
+      break;
+    case 'arcade': screen = 'arcade'; break;
+    case 'blocks': case 'maze': enterBonus(action, true); break;
+    case 'leaveArcade': screen = ''; break;
+    case 'playBonus': screen = 'bonusPlaying'; playCue('start'); break;
+    case 'finishBonus': finishBonus(); break;
+    case 'nextBonus':
+      bonus = undefined;
+      if (practice) screen = 'arcade';
+      else startNextStage();
+      practice = false;
+      break;
+    default: {
+      const item = SHOP_ITEMS.find(entry => 'buy-' + entry.id === action);
+      if (item && game.buy(item.id)) {
+        receipt = purchaseMessages[item.id] + ' ' + state.credits + ' credits left.';
+        playCue('power');
+      }
     }
   }
-  // Thirty interpolated draws per second leave headroom on projector GPUs.
-  const frameMs = 1000 / 30;
-  if (time - lastDraw >= frameMs - .5) {
-    renderer.draw(state, state.phase === 'playing' ? carry / stepMs : 1, elapsed);
+  resetClock();
+  sync();
+}
+
+function tickSnake() {
+  const { foodsEaten, shield, multiplierCores, score } = state;
+  game.step();
+  if (state.phase === 'lifeLost' || state.phase === 'gameOver' || (shield && !state.shield)) cue('impact', 'crash');
+  else if (state.phase === 'levelClear' || state.phase === 'won') cue('clear', 'clear');
+  else if ((!shield && state.shield) || state.multiplierCores > multiplierCores) cue('pickup', 'power');
+  else if (state.foodsEaten > foodsEaten) cue('pickup', 'food', state.foodsEaten);
+  if (state.phase !== 'playing' || state.score !== score || state.shield !== shield || state.multiplierCores !== multiplierCores) sync();
+}
+function resetClock() { carry = 0; previousTime = undefined; lastDraw = -Infinity; }
+function frame(time) {
+  const delta = previousTime === undefined ? 0 : Math.min(100, Math.max(0, time - previousTime));
+  previousTime = time;
+  elapsed += delta / 1000;
+  const view = phase();
+  if (view === 'playing' || view === 'bonusPlaying') {
+    const stepMs = bonus ? bonus.tickMs : LEVELS[state.levelIndex].stepMs;
+    carry += delta;
+    while (carry >= stepMs && phase() === view) {
+      carry -= stepMs;
+      if (!bonus) tickSnake();
+      else {
+        bonus.step();
+        if (bonus.state.phase === 'done') finishBonus();
+        sync();
+      }
+    }
+  }
+  if (time - lastDraw >= 1000 / 30 - .5) {
+    if (bonus) bonus.draw(bonusBoard, elapsed);
+    else renderer.draw(state, state.phase === 'playing' ? carry / LEVELS[state.levelIndex].stepMs : 1, elapsed);
     lastDraw = time;
   }
   animation = requestAnimationFrame(frame);
 }
 
-function select() {
-  enableAudio();
-  switch (state.phase) {
-    case 'title': case 'gameOver': case 'won': game.start(); playCue('start'); break;
-    case 'levelClear': game.advance(); playCue('start'); break;
-    case 'paused': game.resume(); break;
-    case 'playing': game.pause(); break;
-  }
-  resetClock();
-  updateHud();
-}
-
+const arrows = { ArrowLeft: [-1,0], ArrowUp: [0,-1], ArrowRight: [1,0], ArrowDown: [0,1] };
+const remote = { 13:'Enter', 27:'Back', 32:'Enter', 37:'ArrowLeft', 38:'ArrowUp', 39:'ArrowRight', 40:'ArrowDown', 10009:'Back' };
 function back() {
-  if (state.phase === 'title') {
-    try { window.tizen?.application.getCurrentApplication().exit(); } catch { /* Browser preview. */ }
-  } else if (state.phase === 'playing') game.pause();
-  else game.reset();
-  resetClock();
-  updateHud();
-}
-
-const arrows = {
-  ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1]
-};
-const remote = { 13: 'Enter', 27: 'Escape', 32: ' ', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 10009: 'Back' };
-document.addEventListener('keydown', event => {
-  const key = remote[event.keyCode] || event.key;
-  if (arrows[key]) {
-    event.preventDefault();
-    if (!event.repeat) game.turn(...arrows[key]);
-  } else if (key === 'Enter' || key === ' ') {
-    event.preventDefault();
-    if (!event.repeat) select();
-  } else if (key === 'Escape' || key === 'Back' || key === 'BrowserBack' || key === 'GoBack') {
-    event.preventDefault();
-    if (!event.repeat) back();
+  switch (phase()) {
+    case 'title':
+      try { window.tizen?.application.getCurrentApplication().exit(); } catch { /* Browser preview. */ }
+      return;
+    case 'shop': case 'arcade': screen = ''; break;
+    case 'bonusIntro':
+      if (practice) { bonus = undefined; practice = false; screen = 'arcade'; }
+      else { bonus = undefined; screen = ''; }
+      break;
+    case 'bonusPlaying': screen = 'bonusPaused'; break;
+    case 'bonusPaused': screen = 'bonusPlaying'; break;
+    case 'bonusResult': return act('nextBonus');
+    case 'playing': game.pause(); break;
+    default: game.reset(); screen = '';
   }
+  resetClock();
+  sync();
+}
+document.addEventListener('keydown', event => {
+  let key = remote[event.keyCode] || event.key;
+  if (['Escape','BrowserBack','GoBack','Backspace'].includes(key)) key = 'Back';
+  if (key === ' ') key = 'Enter';
+  if (!arrows[key] && key !== 'Enter' && key !== 'Back') return;
+  event.preventDefault();
+  if (event.repeat) return;
+  if (key === 'Back') return back();
+  const view = phase();
+  if (view === 'bonusPlaying') {
+    if (key === 'Enter' && bonus.state.kind === 'maze') return back();
+    bonus.input(key);
+    if (bonus.state.phase === 'done') finishBonus();
+    sync();
+  } else if (view === 'playing') {
+    if (key === 'Enter') return back();
+    game.turn(...arrows[key]);
+  } else if (key === 'Enter') menu.select();
+  else menu.move(key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1);
 });
-actionButton.addEventListener('click', select);
-window.addEventListener('resize', renderer.resize);
+window.addEventListener('resize', () => { if (!bonus) renderer.resize(); });
 document.addEventListener('visibilitychange', () => {
   cancelAnimationFrame(animation);
   resetClock();
-  if (document.hidden) { game.pause(); updateHud(); }
-  else animation = requestAnimationFrame(frame);
+  if (document.hidden) {
+    if (phase() === 'bonusPlaying') screen = 'bonusPaused';
+    else if (phase() === 'playing') game.pause();
+    sync();
+  } else animation = requestAnimationFrame(frame);
 });
-updateHud();
+sync();
 animation = requestAnimationFrame(frame);
