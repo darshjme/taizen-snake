@@ -78,6 +78,9 @@ const PATROLS = [
 export function createGame(random = Math.random) {
   const state = { cols: COLS, rows: ROWS };
   const turns = [];
+  const spawnTiles = [];
+  const occupied = new Uint8Array(COLS * ROWS);
+  const eligible = new Uint16Array(COLS * ROWS);
   let blocked, nextPower, bonusClaimed, patrolTick;
 
   function positionSnake(title = false) {
@@ -90,19 +93,31 @@ export function createGame(random = Math.random) {
     turns.length = 0;
   }
 
-  function freeCell(exclude) {
-    // Uniformly sample cells outside walls, patrol routes and all current pickups.
-    const occupied = new Set(blocked);
-    for (const segment of state.body) occupied.add(tile(segment));
+  function indexSpawnTiles() {
+    occupied.fill(0);
+    for (const id of blocked) occupied[id] = 1;
     for (const patrol of state.enemies) {
-      for (let x = patrol.left; x <= patrol.right; x++) occupied.add(tile({ x, y: patrol.y }));
+      const row = patrol.y * COLS;
+      occupied.fill(1, row + patrol.left, row + patrol.right + 1);
     }
-    if (exclude) occupied.add(tile(exclude));
-    let remaining = Math.floor(random() * (COLS * ROWS - occupied.size));
-    for (let id = 0; id < COLS * ROWS; id++) {
-      if (!occupied.has(id) && remaining-- === 0) return { x: id % COLS, y: Math.floor(id / COLS) };
+    spawnTiles.length = 0;
+    for (let id = 0; id < occupied.length; id++) {
+      if (!occupied[id]) spawnTiles.push(id);
     }
-    return null;
+  }
+
+  function freeCell(exclude) {
+    // Keep row-major order so a seeded run selects exactly the same pickups.
+    occupied.fill(0);
+    for (const segment of state.body) occupied[tile(segment)] = 1;
+    if (exclude) occupied[tile(exclude)] = 1;
+    let count = 0;
+    for (const id of spawnTiles) {
+      if (!occupied[id]) eligible[count++] = id;
+    }
+    if (!count) return null;
+    const id = eligible[Math.floor(random() * count)];
+    return { x: id % COLS, y: Math.floor(id / COLS) };
   }
 
   function placePower(preferred) {
@@ -120,6 +135,7 @@ export function createGame(random = Math.random) {
     state.enemies = PATROLS.slice(0, index < 3 ? 1 : 2).map(p => ({
       ...p, previousX: p.x, previousY: p.y
     }));
+    indexSpawnTiles();
     state.levelIndex = index;
     state.foodsEaten = 0;
     state.phase = phase;
@@ -133,7 +149,7 @@ export function createGame(random = Math.random) {
 
   function newRun(phase) {
     state.score = 0;
-    state.credits = 0;
+    state.coins = 0;
     state.steps = 0;
     state.lives = 3;
     state.shield = false;
@@ -160,7 +176,7 @@ export function createGame(random = Math.random) {
 
   function award(points) {
     state.score += points;
-    state.credits += points;
+    state.coins += points;
   }
 
   function resetPosition() {
@@ -219,7 +235,10 @@ export function createGame(random = Math.random) {
       hit();
       return;
     }
-    state.body = [next, ...old.slice(0, solidLength)];
+    const body = new Array(solidLength + 1);
+    body[0] = next;
+    for (let i = 0; i < solidLength; i++) body[i + 1] = old[i];
+    state.body = body;
     state.steps++;
     if (state.steps % 24 === 0) award(25);
     if (state.powerup && same(next, state.powerup)) {
@@ -251,8 +270,8 @@ export function createGame(random = Math.random) {
   }
 
   function continueRun() {
-    if (state.phase !== 'gameOver' || state.credits < CONTINUE_COST) return false;
-    state.credits -= CONTINUE_COST;
+    if (state.phase !== 'gameOver' || state.coins < CONTINUE_COST) return false;
+    state.coins -= CONTINUE_COST;
     state.lives = 1;
     resetPosition();
     state.phase = 'playing';
@@ -262,7 +281,7 @@ export function createGame(random = Math.random) {
   function canBuy(id) {
     if (!['paused', 'lifeLost', 'levelClear'].includes(state.phase)) return false;
     const item = SHOP_ITEMS.find(entry => entry.id === id);
-    if (!item || state.credits < item.price) return false;
+    if (!item || state.coins < item.price) return false;
     if (id === 'life') return state.lives < 5;
     if (id === 'shield') return !state.shield;
     return state.multiplierCores === 0;
@@ -270,7 +289,7 @@ export function createGame(random = Math.random) {
 
   function buy(id) {
     if (!canBuy(id)) return false;
-    state.credits -= SHOP_ITEMS.find(item => item.id === id).price;
+    state.coins -= SHOP_ITEMS.find(item => item.id === id).price;
     activate(id);
     return true;
   }

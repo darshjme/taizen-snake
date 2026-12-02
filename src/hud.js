@@ -1,6 +1,10 @@
 import { LEVELS } from './game.js';
 
-const byId = id => document.getElementById(id);
+const nodes = new Map();
+function byId(id) {
+  if (!nodes.has(id)) nodes.set(id, document.getElementById(id));
+  return nodes.get(id);
+}
 const worldDescriptions = [
   'Race through neon alleys beneath the city skyline.',
   'Wind through jungle outposts and overgrown floodgates.',
@@ -13,17 +17,32 @@ function label(id, value) {
   if (node.textContent !== text) node.textContent = text;
 }
 
+function goalProgress(labelText, current, goal) {
+  label('progress-label', labelText);
+  label('progress', current + ' / ' + goal);
+  const fill = byId('progress-fill').style, width = 100 * current / goal + '%';
+  if (fill.width !== width) fill.width = width;
+}
+
+export function showRoundProgress(round, practice) {
+  const blocks = round.kind === 'blocks';
+  goalProgress(blocks ? 'Rows' : 'Beacons', blocks ? round.lines : 8 - round.beacons.size, blocks ? 2 : 8);
+  if (practice) label('score', padded(round.points));
+  label('equipment', (practice ? '' : round.points + ' pts · ') + round.secondsLeft + 's left');
+}
+
 export function showHud(state, phase, bonus, practice, best) {
   const level = LEVELS[state.levelIndex];
   const world = Math.floor(state.levelIndex / 3);
   document.body.dataset.phase = phase;
+  document.body.dataset.practice = Boolean(bonus && practice);
   document.body.dataset.world = world;
   document.body.dataset.level = state.levelIndex + 1;
   byId('bonus-board').hidden = !bonus;
   byId('board').hidden = Boolean(bonus);
   label('lives', state.lives);
-  label('credits', state.credits);
-  label('score-label', practice && bonus ? 'Practice' : 'Score');
+  label('coins', state.coins);
+  label('score-label', practice && bonus ? 'Practice score' : 'Score');
   label('score', padded(practice && bonus ? bonus.state.points : state.score));
   label('best', padded(best));
   label('world-number', String(world + 1).padStart(2, '0'));
@@ -33,17 +52,19 @@ export function showHud(state, phase, bonus, practice, best) {
   label('level-label', bonus ? 'Mode' : 'Level');
   label('level', bonus ? (practice ? 'Practice' : 'Bonus') : state.levelIndex + 1);
   label('level-name', bonus ? (bonus.state.kind === 'blocks' ? 'Falling blocks' : 'Maze chase') : level.name);
-  label('progress-label', bonus ? 'Round pts' : 'Cores');
-  label('progress', bonus ? bonus.state.points : state.foodsEaten + ' / ' + level.goal);
-  byId('progress-fill').style.width = bonus ? '0%' : (100 * state.foodsEaten / level.goal) + '%';
-  const equipment = [state.shield && 'Shield armed', state.multiplierCores && '2× for ' + state.multiplierCores + ' cores'].filter(Boolean).join(' · ');
-  const status = phase === 'bonusPlaying' ? bonus.state.status : equipment;
-  label('equipment', status);
-  byId('equipment').hidden = !status;
+  if (bonus) showRoundProgress(bonus.state, practice);
+  else {
+    goalProgress('Cores', state.foodsEaten, level.goal);
+    const equipment = [state.shield && 'Shield armed', state.multiplierCores && '2× for ' + state.multiplierCores + ' cores'].filter(Boolean).join(' · ');
+    label('equipment', equipment);
+  }
   const snake = phase === 'playing', arcade = phase === 'bonusPlaying';
-  label('dir-hint', snake || arcade ? 'Move' : 'Choose');
-  label('ok-hint', snake ? 'Pause / store' : arcade && bonus.state.kind === 'blocks' ? 'Drop' : arcade ? 'Pause' : 'Select');
-  label('back-hint', snake || arcade ? 'Pause' : 'Back');
+  byId('equipment').hidden = bonus ? !arcade : !byId('equipment').textContent;
+  const blocks = arcade && bonus.state.kind === 'blocks';
+  label('dir-hint', blocks ? 'Move / rotate' : snake || arcade ? 'Steer' : 'Choose');
+  label('ok-hint', blocks ? 'Drop' : snake || arcade ? 'Pause' : 'Select');
+  const backHints = { title: 'Exit', playing: 'Pause', bonusPlaying: 'Pause', paused: 'Resume', bonusPaused: 'Resume', lifeLost: 'Respawn', levelClear: 'Advance', won: 'Title', gameOver: 'Title', bonusResult: practice ? 'Arcade' : 'Next stage' };
+  label('back-hint', backHints[phase] || 'Back');
 }
 
 // Maintain one remote selection while allowing ordinary browser focus and pointer input.
@@ -69,12 +90,22 @@ export function createMenu(onAction) {
       if (key === signature) return;
       signature = key;
       actions.textContent = '';
-      buttons = options.map(([id, caption, disabled], index) => {
+      buttons = options.map(([id, caption, disabled, detail, price], index) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.dataset.action = id;
         if (index === 0) button.id = 'overlay-action';
-        button.textContent = caption;
+        if (price) {
+          const copy = document.createElement('span'), name = document.createElement('strong');
+          const description = document.createElement('small'), cost = document.createElement('span');
+          copy.className = 'item-copy';
+          cost.className = 'item-price';
+          name.textContent = caption;
+          description.textContent = detail;
+          cost.textContent = price;
+          copy.append(name, description);
+          button.append(copy, cost);
+        } else button.textContent = caption;
         button.disabled = Boolean(disabled);
         actions.appendChild(button);
         return button;

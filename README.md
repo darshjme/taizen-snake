@@ -14,7 +14,7 @@ An offline arcade game for Samsung Tizen TVs and The Freestyle. Collect glowing 
 
 Each run starts with three lives. A shield absorbs one collision. A double-core pickup multiplies the next three core scores. After a crash, respawn on the same stage with collected cores intact.
 
-Every point also earns one spendable credit. Complete 24 safe moves for 25 points, collect cores for 100–300 points each before multipliers, and clear a stage for another 200–600 points. Open the store from pause, after losing a life, or between stages. A shield costs 150 credits, double cores cost 200 and an extra life costs 400. At zero lives, 300 credits buy a continue on the current stage. Purchases leave your score intact.
+Every point also earns one spendable coin. Complete 24 safe moves for 25 points, collect cores for 100–300 points each before multipliers, and clear a stage for another 200–600 points. Open the store from pause, after losing a life, or between stages. A shield costs 150 coins, double cores cost 200 and an extra life costs 400. At zero lives, redeem 300 of your earned coins to continue the current stage with one life. Purchases leave your score intact.
 
 ## Bonus arcade
 
@@ -23,7 +23,7 @@ Every point also earns one spendable credit. Complete 24 safe moves for 25 point
 | 3 | Stack Relay | Complete two rows of falling blocks. Left and Right move, Up rotates, Down lowers, and OK drops. |
 | 6 | Beacon Run | Steer through a tunnel maze, collect eight beacons and reach the center gate while evading a drone. |
 
-Both rounds award score and credits in the campaign, including partial scores. Select **Bonus arcade** on the title screen to practice either round.
+Both rounds award score and coins in the campaign, including partial scores. Select **Bonus arcade** on the title screen to practice either round.
 
 ## Controls
 
@@ -31,7 +31,7 @@ Both rounds award score and credits in the campaign, including partial scores. S
 | --- | --- | --- |
 | Direction pad | Arrow keys | Steer the snake or choose a menu item. Two turns can be queued during Snake play. |
 | OK | Enter or Space | Select a menu item, pause Snake, or drop a piece in Stack Relay. |
-| Back | Esc | Pause during play. Press again to return to the title. |
+| Back | Esc | Pause during play. Press again to resume. Choose End run from the pause menu to return to the title. |
 | Back on the title | | Exit on Tizen. |
 
 ## Build and play
@@ -44,7 +44,7 @@ npm test
 npm run build
 ```
 
-Open `dist/index.html` directly in a desktop browser. The release widget is `dist/Taizen-Snake.wgt`. All code, art and sound run locally. Three.js batches the arena and moving pieces into two draws, interpolates the snake between game ticks, and caps the rendering resolution. Canvas2D renders the same art when WebGL is unavailable.
+Open `dist/index.html` directly in a desktop browser. The release widget is `dist/Taizen-Snake.wgt`. All code, art and sound run locally. Three.js batches the arena and moving pieces into two draws, interpolates the snake between game ticks, and caps the rendering resolution. Canvas2D renders the same art when WebGL is unavailable. Static menus let the renderer sleep once a camera effect finishes. Bonus games repaint when their board changes.
 
 ## Install on a Samsung TV or projector
 

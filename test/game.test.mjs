@@ -117,6 +117,31 @@ test('growth, scoring, and random free-cell selection are deterministic', () => 
   }
 });
 
+test('every pickup rank selects its row-major free tile, skipping patrol routes and equipment', () => {
+  let rank = 0;
+  const game = createGame(() => rank);
+  game.start();
+  for (let i = 0; i < 5; i++) game.step();
+  const { state } = game;
+  const reserved = new Set([...state.obstacles, ...state.body, state.powerup].map(key));
+  for (const patrol of state.enemies) {
+    for (let x = patrol.left; x <= patrol.right; x++) reserved.add(key({ x, y: patrol.y }));
+  }
+  const available = [];
+  for (let y = 0; y < state.rows; y++) {
+    for (let x = 0; x < state.cols; x++) {
+      if (!reserved.has(key({ x, y }))) available.push({ x, y });
+    }
+  }
+  for (const [index, cell] of available.entries()) {
+    rank = (index + 0.5) / available.length;
+    game.reset();
+    game.start();
+    for (let i = 0; i < 5; i++) game.step();
+    assert.deepEqual(state.food, cell);
+  }
+});
+
 test('a vacating tail admits the head; another body segment costs a life', () => {
   const game = createGame();
   game.start();
@@ -234,7 +259,7 @@ test('real steering completes all nine connected maps and unlocks replay', () =>
       assert.equal(game.grantBonus(42), false);
     }
     assert.equal(state.score, campaignScore);
-    assert.equal(state.credits, campaignScore);
+    assert.equal(state.coins, campaignScore);
     game.advance();
   }
   assert.equal(maps.size, 9);
@@ -321,14 +346,14 @@ test('survival awards accrue once per 24 successful moves and freeze during paus
   game.resume();
   game.step();
   assert.equal(game.state.score, 125);
-  assert.equal(game.state.credits, 125);
+  assert.equal(game.state.coins, 125);
   game.state.body = [{ x: 6, y: 4 }];
   game.turn(0, -1);
   game.step();
   assert.equal(game.state.steps, 24);
   assert.equal(game.state.phase, 'lifeLost');
   game.step();
-  assert.equal(game.state.credits, 125);
+  assert.equal(game.state.coins, 125);
   game.respawn();
   assert.equal(game.state.foodsEaten, 1);
   assert.equal(game.state.steps, 24);
@@ -336,11 +361,11 @@ test('survival awards accrue once per 24 successful moves and freeze during paus
   assert.equal(game.state.score, 125);
 });
 
-test('earned credits buy supplies and a continue, leaving lifetime run score intact', () => {
+test('earned coins buy supplies and a continue, leaving lifetime run score intact', () => {
   const game = createGame(() => 0);
   game.start();
   const s = game.state;
-  s.credits = s.score = 3500;
+  s.coins = s.score = 3500;
   assert.equal(game.canBuy('shield'), false);
   game.pause();
   assert.equal(game.buy('missing'), false);
@@ -348,7 +373,7 @@ test('earned credits buy supplies and a continue, leaving lifetime run score int
   assert.equal(s.lives, 5);
   assert.equal(s.multiplierCores, 3);
   for (const item of SHOP_ITEMS) assert.equal(game.buy(item.id), false);
-  assert.equal(s.credits, 2350);
+  assert.equal(s.coins, 2350);
   assert.equal(s.score, 3500);
   game.resume();
   s.shield = false;
@@ -365,15 +390,15 @@ test('earned credits buy supplies and a continue, leaving lifetime run score int
   assert.equal(s.lives, 1);
   assert.equal(s.foodsEaten, 2);
   assert.equal(s.score, 3500);
-  assert.equal(s.credits, 2350 - CONTINUE_COST);
+  assert.equal(s.coins, 2350 - CONTINUE_COST);
   s.body = [{ x: 6, y: 4 }];
   game.turn(0, -1);
   game.step();
-  s.credits = CONTINUE_COST - 1;
+  s.coins = CONTINUE_COST - 1;
   assert.equal(game.continueRun(), false);
   assert.equal(s.phase, 'gameOver');
   game.start();
-  assert.equal(s.credits, 0);
+  assert.equal(s.coins, 0);
   assert.equal(s.steps, 0);
   assert.equal(s.lives, 3);
 });

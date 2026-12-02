@@ -18,9 +18,9 @@
           <p class="byline">by DARSHJME</p>
         </div>
       </div>
-      <div class="scoreboard" aria-label="Scoreboard">
+      <div class="scoreboard" role="group" aria-label="Scoreboard">
         <div class="stat lives-stat"><span class="label">Lives</span><strong id="lives">3</strong></div>
-        <div class="stat credit-stat"><span class="label">Credits</span><strong id="credits">0</strong></div>
+        <div class="stat coin-stat"><span class="label">Coins</span><strong id="coins">0</strong></div>
         <div class="stat"><span class="label" id="score-label">Score</span><strong id="score">0000</strong></div>
         <div class="stat personal-best"><span class="label">Best</span><strong id="best">0000</strong></div>
       </div>
@@ -51,22 +51,22 @@
         <div class="progress-track" aria-hidden="true"><i id="progress-fill"></i></div>
       </div>
     </section>
-    <section class="arena" aria-label="Snake arena">
-      <canvas id="board" aria-label="Snake game board">Your snake game board.</canvas>
+    <section class="arena" aria-label="Game area">
+      <canvas id="board" aria-label="Snake game board">Snake game board.</canvas>
       <canvas id="bonus-board" aria-label="Bonus arcade board" hidden></canvas>
       <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div id="overlay" aria-live="polite">
+      <div id="overlay" role="region" aria-labelledby="overlay-title" aria-describedby="overlay-subtitle">
         <span class="panel-stripes" aria-hidden="true"></span>
         <h2 id="overlay-title">Ready to run?</h2>
-        <p id="overlay-subtitle">Collect cores, dodge patrols and wrap across any edge. Pause to spend your credits.</p>
-        <div id="menu-actions" aria-label="Game actions"><button type="button" id="overlay-action" class="selected">Start run</button></div>
+        <p id="overlay-subtitle" aria-live="polite">Collect cores and dodge patrols. Cross any edge to wrap around.</p>
+        <div id="menu-actions" role="group" aria-label="Game actions"><button type="button" id="overlay-action" class="selected">Start run</button></div>
       </div>
     </section>
     <footer class="controls" aria-label="Game controls">
       <strong id="equipment" hidden></strong>
       <span><kbd class="arrows" aria-label="Arrow keys">← ↑ ↓ →</kbd> <span id="dir-hint">Choose</span></span>
       <span><kbd>OK / Enter</kbd> <span id="ok-hint">Select</span></span>
-      <span><kbd>Back / Esc</kbd> <span id="back-hint">Back</span></span>
+      <span><kbd>Back / Esc</kbd> <span id="back-hint">Exit</span></span>
     </footer>
   </main>
   <script type="module" src="src/main.js"></script>

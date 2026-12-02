@@ -78,15 +78,17 @@ function gpuBatch(scene, material, order, capacity) {
   let used = 0;
   let positions, colors;
   function allocate(count) {
-    const nextPositions = new Float32Array(count * 3);
+    const nextPositions = new Float32Array(count * 2);
     const nextColors = new Uint8Array(count * 3);
     if (positions) {
       nextPositions.set(positions);
       nextColors.set(colors);
+      // Release the old attributes and their VAO before replacing the arrays.
+      geometry.dispose();
     }
     positions = nextPositions;
     colors = nextColors;
-    geometry.setAttribute('position', new BufferAttribute(positions, 3).setUsage(DynamicDrawUsage));
+    geometry.setAttribute('position', new BufferAttribute(positions, 2).setUsage(DynamicDrawUsage));
     geometry.setAttribute('tint', new BufferAttribute(colors, 3, true).setUsage(DynamicDrawUsage));
   }
   allocate(capacity);
@@ -97,19 +99,20 @@ function gpuBatch(scene, material, order, capacity) {
     poly(points, color) {
       const count = points.length / 2;
       const needed = used + (count - 2) * 3;
-      if (needed > positions.length / 3) allocate(Math.max(needed, (positions.length / 3) * 2));
+      if (needed > colors.length / 3) allocate(Math.max(needed, (colors.length / 3) * 2));
       const r = color >> 16,
         g = (color >> 8) & 255,
         b = color & 255;
       for (let i = 1; i < count - 1; i++) {
         for (let corner = 0; corner < 3; corner++) {
           const j = corner === 0 ? 0 : (i + corner - 1) * 2;
-          const offset = used++ * 3;
-          positions[offset] = points[j];
-          positions[offset + 1] = points[j + 1];
-          colors[offset] = r;
-          colors[offset + 1] = g;
-          colors[offset + 2] = b;
+          const xy = used * 2;
+          const rgb = used++ * 3;
+          positions[xy] = points[j];
+          positions[xy + 1] = points[j + 1];
+          colors[rgb] = r;
+          colors[rgb + 1] = g;
+          colors[rgb + 2] = b;
         }
       }
     },
@@ -118,7 +121,7 @@ function gpuBatch(scene, material, order, capacity) {
       for (const key of ['position', 'tint']) {
         const attr = geometry.getAttribute(key);
         attr.updateRange.offset = 0;
-        attr.updateRange.count = used * 3;
+        attr.updateRange.count = used * attr.itemSize;
         attr.needsUpdate = true;
       }
     },
@@ -499,44 +502,44 @@ function drawPatrol(p, enemy, alpha) {
   line(p, x + facing * 0.1, y - 0.11, x + facing * 0.1, y + 0.11, 0.095, 0xffedb7);
 }
 
+const headFacets = [
+  ['outside', [
+    -0.46, -0.29, -0.31, -0.46, -0.06, -0.44, 0.49, -0.22, 0.57, -0.11,
+    0.57, 0.11, 0.49, 0.22, -0.06, 0.44, -0.31, 0.46, -0.46, 0.29,
+  ]],
+  ['side', [
+    -0.39, -0.26, -0.26, -0.39, -0.04, -0.38, 0.45, -0.18, 0.51, -0.1,
+    0.51, 0.1, 0.45, 0.18, -0.04, 0.38, -0.26, 0.39, -0.39, 0.26,
+  ]],
+  ['skin', [-0.38, -0.24, -0.24, -0.39, -0.03, -0.36, 0.46, -0.16, 0.47, -0.06, 0.28, 0.03, -0.13, 0.17, -0.32, 0.06]],
+  ['accent', [-0.33, -0.18, -0.23, -0.29, -0.12, -0.25, 0.31, -0.08, -0.05, -0.13]],
+  ['outside', [-0.18, -0.36, -0.05, -0.37, 0.24, -0.25, 0.12, -0.22, -0.1, -0.26]],
+  ['outside', [-0.18, 0.36, -0.05, 0.37, 0.24, 0.25, 0.12, 0.22, -0.1, 0.26]],
+  ['light', [-0.1, -0.34, -0.02, -0.33, 0.15, -0.26, 0.05, -0.26, -0.08, -0.29]],
+  ['light', [-0.1, 0.34, -0.02, 0.33, 0.15, 0.26, 0.05, 0.26, -0.08, 0.29]],
+  ['outside', [0.29, 0.15, 0.46, 0.1, 0.49, 0.08, 0.47, 0.13, 0.31, 0.19]],
+];
+const bodyFacets = [
+  ['outside', [-0.52, -0.18, -0.35, -0.35, 0.28, -0.35, 0.48, -0.2, 0.48, 0.2, 0.28, 0.35, -0.35, 0.35, -0.52, 0.18]],
+  ['side', [-0.49, -0.16, -0.33, -0.3, 0.28, -0.3, 0.44, -0.16, 0.44, 0.16, 0.28, 0.3, -0.33, 0.3, -0.49, 0.16]],
+  ['skin', [-0.47, -0.16, -0.31, -0.3, 0.27, -0.3, 0.4, -0.17, 0.25, 0.1, -0.28, 0.1]],
+  ['stripe', [-0.33, -0.28, -0.23, -0.3, -0.11, 0.08, -0.19, 0.17]],
+];
+
+// Each pen consumes its polygon synchronously, including clipping at a seam.
+const segmentPoints = [];
 function segment(p, x, y, dx, dy, t, index, isHead, width) {
-  // All head features rotate with travel direction, including the twin lenses.
-  const poly = (coords, color) => {
-    const pts = [];
+  const facets = isHead ? headFacets : bodyFacets;
+  for (let face = 0; face < facets.length; face++) {
+    const material = facets[face][0], coords = facets[face][1];
+    segmentPoints.length = coords.length;
     for (let i = 0; i < coords.length; i += 2) {
-      const u = coords[i],
-        v = coords[i + 1] * width;
-      pts.push(x + u * dx - v * dy, y + u * dy + v * dx);
+      const u = coords[i], v = coords[i + 1] * width;
+      segmentPoints[i] = x + u * dx - v * dy;
+      segmentPoints[i + 1] = y + u * dy + v * dx;
     }
-    p.poly(pts, color);
-  };
-  if (isHead) {
-    poly(
-      [
-        -0.46, -0.29, -0.31, -0.46, -0.06, -0.44, 0.49, -0.22, 0.57, -0.11, 0.57, 0.11, 0.49, 0.22, -0.06, 0.44, -0.31, 0.46, -0.46,
-        0.29,
-      ],
-      t.outside,
-    );
-    poly(
-      [
-        -0.39, -0.26, -0.26, -0.39, -0.04, -0.38, 0.45, -0.18, 0.51, -0.1, 0.51, 0.1, 0.45, 0.18, -0.04, 0.38, -0.26, 0.39, -0.39,
-        0.26,
-      ],
-      t.side,
-    );
-    poly([-0.38, -0.24, -0.24, -0.39, -0.03, -0.36, 0.46, -0.16, 0.47, -0.06, 0.28, 0.03, -0.13, 0.17, -0.32, 0.06], t.skin);
-    poly([-0.33, -0.18, -0.23, -0.29, -0.12, -0.25, 0.31, -0.08, -0.05, -0.13], t.accent);
-    poly([-0.18, -0.36, -0.05, -0.37, 0.24, -0.25, 0.12, -0.22, -0.1, -0.26], t.outside);
-    poly([-0.18, 0.36, -0.05, 0.37, 0.24, 0.25, 0.12, 0.22, -0.1, 0.26], t.outside);
-    poly([-0.1, -0.34, -0.02, -0.33, 0.15, -0.26, 0.05, -0.26, -0.08, -0.29], t.light);
-    poly([-0.1, 0.34, -0.02, 0.33, 0.15, 0.26, 0.05, 0.26, -0.08, 0.29], t.light);
-    poly([0.29, 0.15, 0.46, 0.1, 0.49, 0.08, 0.47, 0.13, 0.31, 0.19], t.outside);
-  } else {
-    poly([-0.52, -0.18, -0.35, -0.35, 0.28, -0.35, 0.48, -0.2, 0.48, 0.2, 0.28, 0.35, -0.35, 0.35, -0.52, 0.18], t.outside);
-    poly([-0.49, -0.16, -0.33, -0.3, 0.28, -0.3, 0.44, -0.16, 0.44, 0.16, 0.28, 0.3, -0.33, 0.3, -0.49, 0.16], t.side);
-    poly([-0.47, -0.16, -0.31, -0.3, 0.27, -0.3, 0.4, -0.17, 0.25, 0.1, -0.28, 0.1], t.skin);
-    poly([-0.33, -0.28, -0.23, -0.3, -0.11, 0.08, -0.19, 0.17], index % 3 === 0 ? t.light : t.accent);
+    const color = material === 'stripe' ? (index % 3 === 0 ? t.light : t.accent) : t[material];
+    p.poly(segmentPoints, color);
   }
 }
 
@@ -585,28 +588,46 @@ function wrapPen(p, cols, rows) {
   };
 }
 
-function currentBody(state, alpha) {
+function interpolateBody(state, alpha, points) {
   const previous = state.previousBody || [],
     now = state.body || [];
-  return now.map((point, i) => {
+  points.length = now.length;
+  for (let i = 0; i < now.length; i++) {
+    const point = now[i];
+    const pos = points[i] || (points[i] = {});
     const from = previous[Math.min(i, previous.length - 1)] || point;
     const dx = shortestDelta(point.x - from.x, state.cols);
     const dy = shortestDelta(point.y - from.y, state.rows);
-    if (Math.abs(dx) + Math.abs(dy) > 1) return { x: point.x + 0.5, y: point.y + 0.5 };
-    return { x: from.x + dx * alpha + 0.5, y: from.y + dy * alpha + 0.5 };
-  });
+    if (Math.abs(dx) + Math.abs(dy) > 1) {
+      pos.x = point.x + 0.5;
+      pos.y = point.y + 0.5;
+    } else {
+      pos.x = from.x + dx * alpha + 0.5;
+      pos.y = from.y + dy * alpha + 0.5;
+    }
+  }
 }
 
 // Draw the attract-mode serpent as an engraving of articulated metallic plates.
-function titleSerpent(p, c, r, t, time) {
-  const count = 30;
-  const points = [];
+const titlePath = Array.from({ length: 30 }, (_, i) => {
+  const q = i / 29;
+  return {
+    x: 0.07 + 0.77 * q,
+    y: 0.735 - 0.31 * q + 0.145 * Math.sin(q * Math.PI * 2.65 - 0.9),
+    phase: q * 7,
+    amplitude: 0.06 + 0.15 * q,
+    size: 0.1 + Math.pow(q, 0.7) * 0.86,
+  };
+});
+function titleSerpent(p, c, r, t, time, points) {
+  const count = titlePath.length;
+  points.length = count;
   for (let i = 0; i < count; i++) {
-    const q = i / (count - 1);
-    const x = c * (0.07 + 0.77 * q);
-    const y = r * (0.735 - 0.31 * q + 0.145 * Math.sin(q * Math.PI * 2.65 - 0.9));
-    const wobble = Math.sin(time * 1.7 - q * 7) * (0.06 + 0.15 * q);
-    points.push({ x: x + wobble * 0.2, y: y + wobble });
+    const base = titlePath[i];
+    const pos = points[i] || (points[i] = {});
+    const wobble = Math.sin(time * 1.7 - base.phase) * base.amplitude;
+    pos.x = c * base.x + wobble * 0.2;
+    pos.y = r * base.y + wobble;
   }
   for (let i = 0; i < count; i++) {
     const a = points[i],
@@ -615,19 +636,10 @@ function titleSerpent(p, c, r, t, time) {
     const dx = b.x - prev.x,
       dy = b.y - prev.y,
       d = Math.hypot(dx, dy) || 1;
-    const q = i / (count - 1),
-      size = 0.1 + Math.pow(q, 0.7) * 0.86;
+    const size = titlePath[i].size;
     const head = i === count - 1;
     if (!head) line(p, a.x, a.y, b.x, b.y, size * 1.35, 0x0b2630);
     const scale = head ? 2.9 : 1.8;
-    const pen = {
-      poly(coords, color) {
-        p.poly(
-          coords.map((v, j) => (j % 2 === 0 ? a.x + (v - a.x) * scale : a.y + (v - a.y) * scale)),
-          color,
-        );
-      },
-    };
     if (head) {
       const nx = dx / d,
         ny = dy / d;
@@ -639,7 +651,7 @@ function titleSerpent(p, c, r, t, time) {
       line(p, tx, ty, tx + nx * 0.27 - ny * 0.11, ty + ny * 0.27 + nx * 0.11, 0.065, t.food);
       line(p, tx, ty, tx + nx * 0.27 + ny * 0.11, ty + ny * 0.27 - nx * 0.11, 0.065, t.food);
     }
-    segment(pen, a.x, a.y, dx / d, dy / d, t, i, head, head ? 1.1 : size);
+    segment(p, a.x, a.y, (dx / d) * scale, (dy / d) * scale, t, i, head, head ? 1.1 : size);
   }
 }
 
@@ -657,14 +669,14 @@ function drawBurst(p, burst, palette, time) {
   }
 }
 
-function moving(p, state, alpha, time, theme, burst) {
+function moving(p, state, alpha, time, theme, burst, body) {
   const t = palettes[theme],
     title = state.phase === 'title';
   if (title) {
-    titleSerpent(p, state.cols, state.rows, t, time);
+    titleSerpent(p, state.cols, state.rows, t, time, body);
     return;
   }
-  const body = currentBody(state, alpha);
+  interpolateBody(state, alpha, body);
   const direction = state.direction || { x: 1, y: 0 };
   const wrapped = wrapPen(p, state.cols, state.rows);
   drawFood(p, state.food, t, theme, time);
@@ -746,6 +758,7 @@ export function createRenderer(canvas) {
     disposed = false;
   let burst = null, pickupPending = false;
   let shot = null;
+  const points = [];
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   function cue(name) {
     pickupPending = name === 'pickup';
@@ -812,8 +825,8 @@ export function createRenderer(canvas) {
     const level = state.levelIndex || 0,
       theme = Math.max(0, Math.min(2, Math.floor(level / 3)));
     const title = state.phase === 'title';
-    if (title) burst = null;
-    else if (pickupPending && state.body.length) {
+    if (title || (burst && elapsedSeconds - burst.time >= 0.38)) burst = null;
+    if (!title && pickupPending && state.body.length) {
       burst = { x: state.body[0].x + 0.5, y: state.body[0].y + 0.5, time: elapsedSeconds };
     }
     pickupPending = false;
@@ -855,7 +868,7 @@ export function createRenderer(canvas) {
         camera.updateProjectionMatrix();
       }
       live.begin();
-      moving(live, state, blend, elapsedSeconds, theme, burst);
+      moving(live, state, blend, elapsedSeconds, theme, burst, points);
       live.end();
       renderer.render(scene, camera);
     } else if (ctx) {
@@ -879,7 +892,7 @@ export function createRenderer(canvas) {
         ctx.rect(0, 0, state.cols, state.rows);
         ctx.clip();
       }
-      moving(canvasPen(ctx), state, blend, elapsedSeconds, theme, burst);
+      moving(canvasPen(ctx), state, blend, elapsedSeconds, theme, burst, points);
       if (!title) ctx.restore();
     }
   }
@@ -888,6 +901,9 @@ export function createRenderer(canvas) {
     draw,
     resize,
     cue,
+    get animating() {
+      return Boolean(shot || burst || pickupPending);
+    },
     mode: renderer ? 'webgl' : '2d',
     dispose() {
       disposed = true;
